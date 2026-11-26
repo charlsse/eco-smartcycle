@@ -32,7 +32,9 @@ class CentralSyncWorker
             throw new CentralFailure('invalid_local_transaction', false, 422);
         }
 
-        return ['schemaVersion' => 'central-proposal-1', 'source' => 'mock-kiosk', 'transactionId' => $tx->id, 'deviceId' => $device, 'sessionId' => $s->id, 'operationId' => $b->id, 'residentRef' => $s->resident_ref, 'eventId' => $e->id, 'weightGrams' => $m->weight_grams, 'eligibility' => 'accepted', 'physicalConfirmed' => true, 'occurredAt' => $e->occurred_ms];
+        $physical = (json_decode($m->measurement_data, true)['source'] ?? null) === 'usb-serial';
+
+        return ['schemaVersion' => 'central-proposal-1', 'source' => $physical ? 'usb-serial' : 'mock-kiosk', 'transactionId' => $tx->id, 'deviceId' => $device, 'sessionId' => $s->id, 'operationId' => $b->id, 'residentRef' => $s->resident_ref, 'eventId' => $e->id, 'weightGrams' => $m->weight_grams, 'eligibility' => 'accepted', 'physicalConfirmed' => true, 'occurredAt' => $e->occurred_ms];
     }
 
     public function run(string $device): int
@@ -74,8 +76,9 @@ class CentralSyncWorker
                     if ($o->lease_token !== $lease || $o->status !== 'processing') {
                         return 0;
                     }
-                    $status = $receipt->accepted ? 'mock_confirmed' : 'mock_rejected';
-                    DB::table('local_transactions')->where('id', $body['transactionId'])->update(['status' => $status, 'sync_status' => $status, 'sync_error' => null, 'confirmed_points' => $receipt->accepted ? $receipt->points : null, 'central_receipt_id' => $receipt->id, 'confirmation_source' => 'mock-central', 'confirmed_at' => $receipt->accepted ? now() : null, 'updated_at' => now()]);
+                    $physical = $body['source'] === 'usb-serial';
+                    $status = $physical ? ($receipt->accepted ? ($receipt->points === null ? 'recorded' : 'confirmed') : 'rejected') : ($receipt->accepted ? 'mock_confirmed' : 'mock_rejected');
+                    DB::table('local_transactions')->where('id', $body['transactionId'])->update(['status' => $status, 'sync_status' => $status, 'sync_error' => null, 'confirmed_points' => $receipt->accepted ? $receipt->points : null, 'central_receipt_id' => $receipt->id, 'confirmation_source' => $physical ? 'central' : 'mock-central', 'confirmed_at' => $receipt->accepted ? now() : null, 'updated_at' => now()]);
                     DB::table('sync_outbox')->where('id', $id)->update(['status' => 'processed', 'processed_at' => now(), 'lease_token' => null, 'lease_until' => null, 'last_error' => null, 'next_attempt_at' => null, 'updated_at' => now()]);
 
                     return 1;

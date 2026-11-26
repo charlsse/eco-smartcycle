@@ -1,62 +1,93 @@
-# Render capstone hosting
+﻿# Render deployment and local hardware
 
-This Blueprint hosts the existing resident portal and PHP API together. It does
-not move COM5, the kiosk, Local API, sensor calibration or the USB bridge online.
-It retains the existing explicit capstone/local authority boundary; it does not
-certify the prototype as a production rewards service.
+Use the existing Blueprint: repository `charlsse/eco-smartcycle`, branch `main`, path `render.yaml`. Click Retry, review the Starter service and persistent disk, and apply. Automatic deployment is off; later pushes need Manual Deploy.
 
-## Create the Blueprint
+Before the first successful start, set these PRIVATE environment values:
 
-In Render, select `charlsse/eco-smartcycle`, branch `main`, Blueprint path
-`render.yaml`, then Retry. Review the paid Starter service and 1 GB disk cost
-before applying. Automatic deploys are off to prevent Git pushes from restarting
-an active demonstration.
+| Variable | Value |
+|---|---|
+| APP_KEY | Existing Central API key, from the prepared private `app-key.txt`; never generate a replacement |
+| KIOSK_DEVICE_ID | Existing `CENTRAL_DEVICE_ID` in `apps/local-api/.env` |
+| KIOSK_DEVICE_TOKEN | Contents of the existing file named by `CENTRAL_DEVICE_TOKEN_FILE`; not the gateway or Local API token |
+| TEXTBEE_API_KEY | Existing real TextBee API key |
+| TEXTBEE_DEVICE_ID | Existing TextBee Android gateway device ID |
+| TEXTBEE_ALLOWED_RECIPIENTS | 1–5 approved test phones, comma-separated `+639XXXXXXXXX` numbers |
 
-Enter these values only in Render's private environment fields:
+Under Render **Environment → Secret Files**, add `resident-backup.b64` using the contents of the prepared file. It is a consistent private SQLite snapshot including existing accounts, administrators, audit history, devices and balances. The entrypoint imports it only when `/var/data/resident.sqlite` does not exist, and never replaces an existing hosted database. It refuses a missing backup by default. Secret files are available at `/etc/secrets/filename` for Docker services: https://render.com/docs/docker-secrets . Do not commit backups, keys or tokens.
 
-- `TEXTBEE_API_KEY` and `TEXTBEE_DEVICE_ID`: use your existing private provider settings.
-- `TEXTBEE_ALLOWED_RECIPIENTS`: approved phone numbers in E.164 format, comma-separated.
-- `KIOSK_DEVICE_ID`: the existing `CENTRAL_DEVICE_ID` from `apps/local-api/.env`.
-- `KIOSK_DEVICE_TOKEN`: the contents of the file named by
-  `CENTRAL_DEVICE_TOKEN_FILE` in that same local environment. This is not the USB
-  gateway token and not the browser's Local API device token.
+Generate a fresh consistent backup immediately before switching authority if local accounts changed:
 
-No OTP is sent by deployment or health checks. TextBee recipient restrictions and
-rate limits still apply. Budget defaults are 20/hour and 50/day; review these
-before deployment. The container derives the HTTPS portal origin from Render's
-assigned URL, generates one persistent APP_KEY, and initializes only a missing
-database. New hosting starts with no resident accounts. Existing laptop accounts
-are preserved locally and are not automatically uploaded; arrange a private,
-consistent database and key transfer if those accounts must move.
+```powershell
+cd C:\xampp\htdocs\SmartCycle
+node scripts/prepare-render-backup.mjs
+```
 
-## After Render reports Live
+The same directory also contains `render-private.env` with the six private environment values ready to enter in Render. Fill any blank TextBee values from the provider account. Never share this file publicly.
 
-1. Open `https://YOUR-SERVICE.onrender.com/login`.
-2. Verify `https://YOUR-SERVICE.onrender.com/resident-api/session` returns JSON.
-3. Back up `apps/local-api/.env`, then change only:
+The command prints a new private `.tools/render-private-*` directory, without printing credentials. It reads the existing database without modifying it. Use `resident-backup.b64` and `app-key.txt` from the SAME directory. This snapshot transfer is one-time, not two-way database replication. After switching, use the hosted resident portal as the account authority.
 
-   ```dotenv
-   CENTRAL_DRIVER=resident-https-mock
-   CENTRAL_API_URL=https://YOUR-SERVICE.onrender.com/device-api
-   ```
+Blueprint supplies these exact non-secret settings:
 
-   Keep the existing device ID and private token file. The existing hosted
-   authority protocol still labels itself mock-central; no real reward rate is
-   enabled by this deployment.
+```dotenv
+PORT=10000
+APP_ENV=production
+APP_DEBUG=false
+SMARTCYCLE_CAPSTONE_HOSTING=true
+RESIDENT_DEVELOPMENT_ENABLED=true
+RESIDENT_HOSTED_ADMIN_ENABLED=true
+RESIDENT_REMOTE_DEVICE_API=true
+RESIDENT_DATABASE=/var/data/resident.sqlite
+RESIDENT_ALLOW_LOOPBACK_LINKS=false
+RESIDENT_SUPERVISED_SMS_ENABLED=false
+RESIDENT_MOCK_CONFIRMATION=pending
+RESIDENT_SMS_DRIVER=textbee
+RESIDENT_SMS_REAL_ENABLED=true
+RESIDENT_SMS_REQUIRE_REAL=true
+TEXTBEE_HOURLY_BUDGET=20
+TEXTBEE_DAILY_BUDGET=50
+SESSION_DRIVER=file
+SESSION_COOKIE=smartcycle_resident_hosted
+SESSION_SECURE_COOKIE=true
+SESSION_HTTP_ONLY=true
+SESSION_SAME_SITE=lax
+CACHE_STORE=file
+LOG_CHANNEL=stderr
+```
 
-4. Set `VITE_RESIDENT_PORTAL_URL=https://YOUR-SERVICE.onrender.com` in
-   `apps/kiosk/.env.local`.
-5. Resolve any active bottle inspection before restarting the Local API/Vite.
-   Keep the calibrated USB bridge running. Refresh the kiosk and request a new QR.
-6. Use the deployed portal for phone login. A localhost portal is a separate
-   authority; do not mix it with the hosted database.
+`APP_URL` and `RESIDENT_ORIGIN` derive automatically from `RENDER_EXTERNAL_URL`. Do not set localhost values. One service instance owns the disk, database, sessions and persistent application key. Do not scale replicas. The historical `RESIDENT_DEVELOPMENT_ENABLED` configuration name is retained for compatibility; hosted access additionally requires explicit capstone mode and debug off.
 
-Do not change the working laptop's URLs until the Render health checks pass.
-The persistent disk stores `/var/data/resident.sqlite`, sessions, caches and the
-application key. Keep private backups; never commit any of these to Git.
+Optional: set `RESIDENT_POINTS_PER_BOTTLE` ONLY to a program-approved integer rate. Leave it absent when there is no approved rate: genuine deposits are recorded, points remain null, balances do not increase, and the UI explains the missing rate. Repeating a receipt cannot award twice. Adding a rate later does not silently retro-credit older deposits. Mock proposals are rejected in hosted production mode. Reward redemption remains unavailable.
 
-## Validation limits
+After Live, verify `/login`, `/resident-api/session` (JSON), and `/admin`. Existing imported administrators retain their login. If there are no administrators, create one in Render Shell using `php apps/central-api/artisan admin:create` and enter a private strong password interactively. Administrator access, CSRF, same-origin checks and rate limits remain enforced. New residents still require operator approval. Keep the real TextBee Android gateway online with SMS permissions and SIM credit; no deployment check sends an SMS.
 
-The Docker image must build on Render before the deployment is considered ready.
-PHP syntax and source/schema checks can run without Docker, but do not substitute
-for the container's first build, HTTPS login, OTP delivery and QR-link test.
+## Connect the laptop only after Render is Live
+
+Finish any active bottle operation safely. From the project root:
+
+```powershell
+node scripts/connect-render.mjs https://YOUR-SERVICE.onrender.com
+npm.cmd run dev:hardware
+```
+
+The connector validates HTTPS resident health and authenticated device readiness BEFORE changing configuration. It backs up both local env files, preserves tokens, identity, sensor pins, calibration and databases, and sets:
+
+```dotenv
+# apps/local-api/.env
+CENTRAL_DRIVER=resident-https-mock
+CENTRAL_API_URL=https://YOUR-SERVICE.onrender.com/device-api
+CENTRAL_SYNC_ENABLED=true
+# apps/kiosk/.env.local
+VITE_RESIDENT_PORTAL_URL=https://YOUR-SERVICE.onrender.com
+```
+
+The existing transport driver name is retained for compatibility; real USB deposits use source `usb-serial`, Central receipts use source `central`. No mock sensor values are enabled. Before running the launcher again, stop its previous instance with Ctrl+C after resolving any operation. Close Arduino Serial Monitor/Plotter to release COM5. The launcher starts the bridge, Local API, kiosk, hardware polling and Central synchronization worker. Open `http://127.0.0.1:5173/official/`. Until you run the connector, the existing local website/hardware configuration continues to be used.
+
+## One bottle
+
+1. Keep servo power disconnected. Start with empty platform, IR clear, ultrasonic path clear.
+2. Start recycling. Pass one empty PET bottle through the IR beam, then hold it still on the weighing platform until calibrated stable grams appear.
+3. Scan the kiosk QR with the phone camera; log into the hosted resident account, confirm the matching code and link. QR becomes available after inspection. A pending/suspended resident cannot authorize passage.
+4. After linking, move that bottle manually from the scale through the ultrasonic detection path into the collection bin. The sensor must observe clear → blocked → clear, while the platform returns to zero and IR clears. Leave the bottle in the bin.
+5. Wait for Bottle Accepted and Central synchronization. With no approved rate, expect a recorded deposit and no awarded points. Finish the session or follow the next-bottle controls only after the opening and platform are clear. Do not force-reset a safety stop.
+
+Docker is unavailable on the preparation laptop, so the first container build/health check must run on Render. Hosted SMS delivery, permanent-URL QR linking and an actual physical deposit must be checked after deployment. Automated tests use isolated temporary databases; they do not substitute for the physical test.

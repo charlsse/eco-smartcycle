@@ -30,6 +30,9 @@ return new class extends Migration
     {
         Schema::dropIfExists('central_connectivity');
         Schema::table('local_transactions', fn (Blueprint $t) => $t->dropColumn('sync_error'));
-        Schema::table('sync_outbox', fn (Blueprint $t) => $t->dropColumn(['next_attempt_at', 'lease_until', 'lease_token', 'last_error', 'payload_frozen']));
+        Schema::table('sync_outbox', function (Blueprint $t) {
+            $t->dropIndex(['next_attempt_at']);
+            $t->dropColumn(['next_attempt_at', 'lease_until', 'lease_token', 'last_error', 'payload_frozen']);
+        });
     }
 };

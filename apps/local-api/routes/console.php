@@ -48,7 +48,7 @@ Artisan::command('smartcycle:sync {device} {--watch}', function () {
     }
     do {
         try {
-            $this->info('Mock central receipts reconciled: '.app(CentralSyncWorker::class)->run($device->id));
+            $this->info('Central receipts reconciled: '.app(CentralSyncWorker::class)->run($device->id));
         } catch (Throwable $e) {
             $this->error('Synchronization unavailable. Check private configuration and retained outbox records.');
             if (! $this->option('watch')) {

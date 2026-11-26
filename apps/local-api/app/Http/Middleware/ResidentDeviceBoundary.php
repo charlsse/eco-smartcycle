@@ -10,7 +10,7 @@ class ResidentDeviceBoundary
 {
     public function handle(Request $r, Closure $next)
     {
-        abort_unless(config('resident.remote_device_api') && app()->environment(['local', 'testing']), 503);
+        abort_unless(config('resident.remote_device_api') && ResidentAuthority::environmentAllowed(), 503);
         abort_if($r->headers->has('Origin') || $r->headers->has('Cookie'), 403);
         abort_unless($r->isMethod('GET') || $r->isJson(), 415);
         abort_if(strlen($r->getContent()) > 16384, 413);

@@ -47,6 +47,17 @@ class ResidentApiTest extends TestCase
         return $this->postJson('/resident-api/login', ['mobile' => $phone, 'password' => 'A private river phrase 83', 'remember' => false])->assertOk()->json('resident');
     }
 
+    public function test_production_requires_explicit_capstone_mode_and_debug_off(): void
+    {
+        $this->app->instance('env', 'production');
+        config(['resident.capstone_hosting' => false, 'app.debug' => false]);
+        $this->getJson('/resident-api/session')->assertStatus(503);
+        config(['resident.capstone_hosting' => true]);
+        $this->getJson('/resident-api/session')->assertOk();
+        config(['app.debug' => true]);
+        $this->getJson('/resident-api/session')->assertStatus(503);
+    }
+
     public function test_passwordless_login_is_disabled(): void
     {
         Http::preventStrayRequests();
@@ -135,6 +146,35 @@ class ResidentApiTest extends TestCase
         } catch (HttpExceptionInterface $e) {
             $this->assertSame($status, $e->getStatusCode());
         }
+    }
+
+    public function test_physical_deposit_is_recorded_once_without_inventing_points(): void
+    {
+        $a = app(ResidentAuthority::class);
+        $r = $this->register();
+        $a->approve($r['mobile']);
+        $device = (string) Str::uuid();
+        $a->registerDevice($device, str_repeat('a', 64));
+        $link = $a->createLink($device);
+        $a->claim($r['id'], substr($link['url'], strpos($link['url'], '#token=') + 7));
+        $a->link($device, $link['id'], true);
+        $id = (string) Str::uuid();
+        $body = ['schemaVersion' => 'central-proposal-1', 'source' => 'usb-serial', 'deviceId' => $device, 'transactionId' => $id, 'sessionId' => $link['sessionId'], 'operationId' => (string) Str::uuid(), 'eventId' => (string) Str::uuid(), 'residentRef' => 'resident:'.$r['id'], 'weightGrams' => 30.0, 'occurredAt' => (int) (microtime(true) * 1000), 'eligibility' => 'accepted', 'physicalConfirmed' => true];
+        config(['resident.approved_points_per_bottle' => null]);
+        $receipt = $a->submit($device, $body, $id);
+        $this->assertTrue($receipt['accepted']);
+        $this->assertNull($receipt['confirmedPoints']);
+        $this->assertSame('central', $receipt['source']);
+        $this->assertSame($receipt, $a->submit($device, $body, $id));
+        $this->reject(fn () => $a->submit($device, [...$body, 'weightGrams' => 50], $id), 409);
+        $this->getJson('/resident-api/dashboard')->assertOk()->assertJsonPath('balance', 0)->assertJsonCount(1, 'transactions');
+        // An explicitly approved rate applies only to a new genuine deposit.
+        config(['resident.approved_points_per_bottle' => 3]);
+        $this->assertSame($receipt, $a->submit($device, $body, $id));
+        $next = (string) Str::uuid();
+        $receipt = $a->submit($device, [...$body, 'transactionId' => $next, 'operationId' => (string) Str::uuid(), 'eventId' => (string) Str::uuid()], $next);
+        $this->assertSame(3, $receipt['confirmedPoints']);
+        $this->getJson('/resident-api/dashboard')->assertJsonPath('balance', 3)->assertJsonCount(2, 'transactions');
     }
 
     public function test_pending_confirmation_idempotency_and_resident_record_isolation(): void

@@ -29,6 +29,19 @@ class AdminApiTest extends TestCase
         $this->db->exec("INSERT INTO devices VALUES('device-1','private-device-hash',1)");
     }
 
+    public function test_hosted_admin_requires_explicit_origin_https_and_admin_authentication(): void
+    {
+        config(['resident.capstone_hosting' => true, 'resident.hosted_admin_enabled' => true, 'resident.origin' => 'https://portal.example.org']);
+        $this->withServerVariables(['REMOTE_ADDR' => '10.1.2.3']);
+        $this->getJson('https://portal.example.org/admin-api/data')->assertUnauthorized();
+        $this->getJson('https://other.example.org/admin-api/data')->assertForbidden();
+        $this->getJson('http://portal.example.org/admin-api/data')->assertForbidden();
+        $this->signIn();
+        $this->getJson('https://portal.example.org/admin-api/data?tab=residents')->assertOk();
+        config(['resident.hosted_admin_enabled' => false]);
+        $this->getJson('https://portal.example.org/admin-api/data')->assertForbidden();
+    }
+
     private function signIn(): void
     {
         $this->withSession(['admin_id' => 'admin-1', 'admin_expires' => time() + 3600]);

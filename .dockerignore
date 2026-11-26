@@ -1,4 +1,6 @@
 .git
+resident-backup.b64
+app-key.txt
 .tools
 **/node_modules
 **/vendor

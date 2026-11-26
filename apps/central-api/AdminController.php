@@ -10,7 +10,7 @@ class AdminController
 {
     public static function database(): PDO
     {
-        abort_unless(app()->environment(['local', 'testing']) && config('resident.enabled'), 503);
+        abort_unless(\App\Services\ResidentAuthority::environmentAllowed() && config('resident.enabled'), 503);
         $path = config('resident.database');
         abort_unless($path && is_file($path) && realpath($path) !== realpath(config('database.connections.sqlite.database', '')), 503, 'Separate resident database required.');
         $db = new PDO('sqlite:'.$path, options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
@@ -83,7 +83,7 @@ class AdminController
         ];
         if ($tab === 'overview') {
             $trend = $db->query("SELECT date(occurred_at/1000,'unixepoch') day,COUNT(*) deposits,ROUND(SUM(weight_grams)/1000.0,2) kg FROM transactions GROUP BY day ORDER BY day DESC LIMIT 7")->fetchAll();
-            return response()->json(['stats' => $stats, 'trend' => array_reverse($trend), 'source' => 'Development central authority; rewards remain demonstration-only.']);
+            return response()->json(['stats' => $stats, 'trend' => array_reverse($trend), 'source' => 'E.CO SmartCycle central administration.']);
         }
         [$sql, $where, $count, $order] = $queries[$tab];
         $args = $search === '' ? [] : array_fill(0, $count, '%'.$search.'%');

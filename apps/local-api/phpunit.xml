@@ -23,6 +23,8 @@
         <env name="RESIDENT_SMS_REAL_ENABLED" value="false" force="true"/>
         <env name="TEXTBEE_OPERATOR_CONFIRMED" value="false" force="true"/>
         <env name="GATEWAY_ENABLED" value="false" force="true"/>
+        <env name="GATEWAY_DRIVER" value="mock" force="true"/>
+        <env name="GATEWAY_MANUAL_PASSAGE_ENABLED" value="false" force="true"/>
         <env name="CENTRAL_SYNC_ENABLED" value="false" force="true"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>

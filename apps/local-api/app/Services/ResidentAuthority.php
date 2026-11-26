@@ -7,14 +7,20 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use PDO;
 
-/** Explicit isolated development authority. Never accepts real hardware or real rewards. */
+/** Separate resident ledger with opt-in restricted hosting and authenticated device submissions. */
 class ResidentAuthority
 {
     private PDO $db;
 
+    public static function environmentAllowed(): bool
+    {
+        return app()->environment(['local', 'testing'])
+            || (app()->environment('production') && config('resident.capstone_hosting') && ! config('app.debug'));
+    }
+
     public function __construct()
     {
-        abort_unless(app()->environment(['local', 'testing']) && config('resident.enabled'), 403, 'Development resident authority is disabled.');
+        abort_unless(self::environmentAllowed() && config('resident.enabled'), 403, 'Resident account services are disabled.');
         $path = config('resident.database');
         abort_unless($path && is_file($path) && realpath($path) !== realpath(config('database.connections.sqlite.database', '')), 503, 'Separate resident database is required.');
         $this->db = new PDO('sqlite:'.$path, options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
@@ -215,7 +221,7 @@ class ResidentAuthority
     {
         $q = $this->db->prepare('SELECT id,weight_grams,occurred_at,status,points FROM transactions WHERE resident_id=? ORDER BY occurred_at DESC,id DESC LIMIT 100');
         $q->execute([$resident]);
-        $counts = $this->row("SELECT SUM(status='confirmed') AS confirmed,SUM(status='pending') AS pending FROM transactions WHERE resident_id=?", [$resident]);
+        $counts = $this->row("SELECT SUM(status IN ('confirmed','recorded')) AS confirmed,SUM(status='pending') AS pending FROM transactions WHERE resident_id=?", [$resident]);
 
         return ['source' => 'mock-central', 'resident' => $this->resident($resident), 'balance' => $this->balance($resident), 'confirmedContributions' => (int) $counts['confirmed'], 'pendingCount' => (int) $counts['pending'], 'transactions' => $q->fetchAll(), 'rewards' => [], 'redemptions' => [], 'redemptionEnabled' => false];
     }
@@ -233,7 +239,8 @@ class ResidentAuthority
         foreach (['transactionId', 'sessionId', 'operationId', 'eventId'] as $f) {
             abort_unless(is_string($body[$f]) && Str::isUuid($body[$f]), 422);
         }
-        abort_unless($body['schemaVersion'] === 'central-proposal-1' && $body['source'] === 'mock-kiosk' && $body['deviceId'] === $device && $key === $body['transactionId'] && $body['eligibility'] === 'accepted' && $body['physicalConfirmed'] === true, 422);
+        abort_unless($body['schemaVersion'] === 'central-proposal-1' && in_array($body['source'], ['mock-kiosk', 'usb-serial'], true) && $body['deviceId'] === $device && $key === $body['transactionId'] && $body['eligibility'] === 'accepted' && $body['physicalConfirmed'] === true, 422);
+        abort_if(app()->environment('production') && $body['source'] !== 'usb-serial', 422, 'A physical deposit is required.');
         abort_unless(is_numeric($body['weightGrams']) && ! is_string($body['weightGrams']) && is_finite((float) $body['weightGrams']) && $body['weightGrams'] >= 0 && $body['weightGrams'] <= 1000000 && is_int($body['occurredAt']) && $body['occurredAt'] <= time() * 1000 + 2000, 422);
         $body['weightGrams'] = (float) $body['weightGrams'];
         ksort($body);
@@ -251,6 +258,16 @@ class ResidentAuthority
                 abort_if($this->row('SELECT id FROM transactions WHERE operation_id=? OR event_id=?', [$body['operationId'], $body['eventId']]), 409, 'Deposit has already been submitted.');
                 $this->write('INSERT INTO transactions VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', [$key, $device, $body['sessionId'], $link['resident_id'], $body['operationId'], $body['eventId'], $fingerprint, $body['weightGrams'], $body['occurredAt'], 'pending', null, null]);
                 $this->audit($device, 'mock_deposit_pending', $key);
+            }
+            if ($body['source'] === 'usb-serial') {
+                $configured = config('resident.approved_points_per_bottle');
+                $rate = filter_var($configured, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 1000000]]);
+                $points = $configured === null || $configured === '' || $rate === false ? null : $rate;
+                $receipt = ['schemaVersion' => 'central-proposal-1', 'source' => 'central', 'deviceId' => $device, 'transactionId' => $key, 'residentRef' => $body['residentRef'], 'receiptId' => 'usb-'.hash('sha256', $device.':'.$key), 'accepted' => true, 'confirmedPoints' => $points];
+                $this->write('UPDATE transactions SET status=?,points=?,receipt=? WHERE id=?', [$points === null ? 'recorded' : 'confirmed', $points, json_encode($receipt), $key]);
+                $this->audit($device, 'physical_deposit_recorded', $key);
+
+                return $receipt;
             }
             $mode = config('resident.confirmation');
             $rate = filter_var(config('resident.points_per_bottle'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 1000000]]);

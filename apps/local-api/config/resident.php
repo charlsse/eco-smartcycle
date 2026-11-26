@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'capstone_hosting' => (bool) env('SMARTCYCLE_CAPSTONE_HOSTING', false),
+    'hosted_admin_enabled' => (bool) env('RESIDENT_HOSTED_ADMIN_ENABLED', false),
+    'approved_points_per_bottle' => env('RESIDENT_POINTS_PER_BOTTLE'),
     'remember_days' => (int) env('RESIDENT_REMEMBER_DAYS', 30),
     'link_not_before' => (int) env('RESIDENT_LINK_NOT_BEFORE', 0),
     'supervised_sms_enabled' => (bool) env('RESIDENT_SUPERVISED_SMS_ENABLED', true),

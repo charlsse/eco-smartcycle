@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Services\CentralClient;
 use App\Services\CentralFailure;
+use App\Services\CentralSyncWorker;
 use App\Services\GatewayBridge;
 use App\Services\GatewayClient;
 use App\Services\GatewayProtocol;
+use App\Services\KioskOperations;
 use App\Services\SerialEvidence;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -58,6 +60,9 @@ class SerialTestCentral extends CentralClient
         }
         if ($path === '/readiness') {
             return ['schemaVersion' => 'central-proposal-1', 'source' => 'mock-central', 'deviceId' => $device, 'ready' => true];
+        }
+        if ($path === '/transactions' && $body) {
+            return ['schemaVersion' => 'central-proposal-1', 'source' => 'central', 'deviceId' => $device, 'transactionId' => $body['transactionId'], 'residentRef' => $body['residentRef'], 'receiptId' => 'usb-'.hash('sha256', $device.':'.$body['transactionId']), 'accepted' => true, 'confirmedPoints' => null];
         }
 
         return $this->link;
@@ -130,10 +135,13 @@ class SerialBridgeTest extends TestCase
         $this->assertDatabaseHas('bottle_submissions', ['id' => $this->operation, 'state' => 'DEPOSIT_CONFIRMED', 'physical_confirmed' => true, 'gate_state' => 'unknown']);
         $this->assertDatabaseHas('operation_events', ['type' => 'deposit_confirmed']);
         $this->assertDatabaseCount('local_transactions', 1);
-        $this->assertDatabaseHas('local_transactions', ['status' => 'awaiting_rate', 'confirmed_points' => null]);
+        $this->assertDatabaseHas('local_transactions', ['status' => 'pending_confirmation', 'confirmed_points' => null]);
+        $this->assertSame(1, app(CentralSyncWorker::class)->run($this->device));
+        $this->assertDatabaseHas('local_transactions', ['status' => 'recorded', 'confirmed_points' => null, 'confirmation_source' => 'central']);
+        $this->assertSame(0, app(CentralSyncWorker::class)->run($this->device));
         app(GatewayBridge::class)->poll($this->device);
         $this->assertDatabaseCount('local_transactions', 1);
-        app(\App\Services\KioskOperations::class)->complete($this->session, $this->device);
+        app(KioskOperations::class)->complete($this->session, $this->device);
         $this->assertDatabaseHas('kiosk_sessions', ['id' => $this->session, 'status' => 'completed', 'active_device_id' => null]);
         $this->assertTrue(collect($this->gateway->commands)->contains(fn ($c) => $c['action'] === 'finish_manual_passage'));
     }
