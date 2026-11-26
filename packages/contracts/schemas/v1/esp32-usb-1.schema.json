@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://smartcycle.local/schemas/esp32-usb-1",
+  "title": "ESP32 USB sensor frame v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocolVersion", "boardId", "bootId", "sequence", "uptimeMs", "type", "operationId", "payload"],
+  "properties": {
+    "protocolVersion": {"const": "smartcycle-usb-1"},
+    "boardId": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,48}$"},
+    "bootId": {"type": "string", "pattern": "^[a-f0-9]{32}$"},
+    "sequence": {"type": "integer", "minimum": 0},
+    "uptimeMs": {"type": "integer", "minimum": 0},
+    "type": {"enum": ["sample", "ack"]},
+    "operationId": {"oneOf": [{"type": "null"}, {"type": "string", "format": "uuid"}]},
+    "payload": {"type": "object"}
+  },
+  "allOf": [
+    {"if": {"properties": {"type": {"const": "sample"}}}, "then": {"properties": {"payload": {
+      "type": "object", "additionalProperties": false, "required": ["presence", "raw", "distanceCm"],
+      "properties": {
+        "presence": {"type": ["boolean", "null"]},
+        "raw": {"oneOf": [{"type": "null"}, {"type": "integer", "exclusiveMinimum": -8388608, "exclusiveMaximum": 8388607}]},
+        "distanceCm": {"oneOf": [{"type": "null"}, {"type": "number", "minimum": 2, "maximum": 400}]}
+      }
+    }}}},
+    {"if": {"properties": {"type": {"const": "ack"}}}, "then": {"properties": {"payload": {
+      "type": "object", "additionalProperties": false, "required": ["commandId", "action", "accepted"],
+      "properties": {
+        "commandId": {"type": "string", "format": "uuid"},
+        "action": {"enum": ["hello", "bind_operation", "inhibit", "clear_operation", "beep"]},
+        "accepted": {"type": "boolean"}
+      }
+    }}}}
+  ]
+}

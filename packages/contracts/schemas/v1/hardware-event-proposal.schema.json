@@ -1,0 +1,541 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SmartCycle simulated hardware event proposal 1 ? not verified ESP32 protocol",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "source",
+        "sessionId",
+        "operationId",
+        "eventId",
+        "sequence",
+        "occurredAt",
+        "type"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "proposal-1"
+        },
+        "source": {
+          "const": "mock"
+        },
+        "sessionId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "operationId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "eventId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurredAt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "type": {
+          "const": "bottle_detected"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "source",
+        "sessionId",
+        "operationId",
+        "eventId",
+        "sequence",
+        "occurredAt",
+        "type",
+        "weightGrams"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "proposal-1"
+        },
+        "source": {
+          "const": "mock"
+        },
+        "sessionId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "operationId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "eventId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurredAt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "type": {
+          "const": "measurement_received"
+        },
+        "weightGrams": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "source",
+        "sessionId",
+        "operationId",
+        "eventId",
+        "sequence",
+        "occurredAt",
+        "type"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "proposal-1"
+        },
+        "source": {
+          "const": "mock"
+        },
+        "sessionId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "operationId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "eventId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurredAt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "type": {
+          "const": "validation_accepted"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "source",
+        "sessionId",
+        "operationId",
+        "eventId",
+        "sequence",
+        "occurredAt",
+        "type",
+        "reason"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "proposal-1"
+        },
+        "source": {
+          "const": "mock"
+        },
+        "sessionId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "operationId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "eventId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurredAt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "type": {
+          "const": "validation_rejected"
+        },
+        "reason": {
+          "enum": [
+            "ineligible",
+            "inspection_failed"
+          ]
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "source",
+        "sessionId",
+        "operationId",
+        "eventId",
+        "sequence",
+        "occurredAt",
+        "type"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "proposal-1"
+        },
+        "source": {
+          "const": "mock"
+        },
+        "sessionId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "operationId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "eventId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurredAt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "type": {
+          "const": "accept_command_acknowledged"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "source",
+        "sessionId",
+        "operationId",
+        "eventId",
+        "sequence",
+        "occurredAt",
+        "type"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "proposal-1"
+        },
+        "source": {
+          "const": "mock"
+        },
+        "sessionId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "operationId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "eventId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurredAt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "type": {
+          "const": "gate_open_confirmed"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "source",
+        "sessionId",
+        "operationId",
+        "eventId",
+        "sequence",
+        "occurredAt",
+        "type"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "proposal-1"
+        },
+        "source": {
+          "const": "mock"
+        },
+        "sessionId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "operationId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "eventId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurredAt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "type": {
+          "const": "deposit_confirmed"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "source",
+        "sessionId",
+        "operationId",
+        "eventId",
+        "sequence",
+        "occurredAt",
+        "type"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "proposal-1"
+        },
+        "source": {
+          "const": "mock"
+        },
+        "sessionId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "operationId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "eventId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurredAt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "type": {
+          "const": "bottle_removed"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "source",
+        "sessionId",
+        "operationId",
+        "eventId",
+        "sequence",
+        "occurredAt",
+        "type",
+        "recoveryId",
+        "openingClear",
+        "gateClosed",
+        "mechanismIdle",
+        "binAvailable"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "proposal-1"
+        },
+        "source": {
+          "const": "mock"
+        },
+        "sessionId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "operationId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "eventId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurredAt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "type": {
+          "const": "reset_complete"
+        },
+        "recoveryId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "openingClear": {
+          "const": true
+        },
+        "gateClosed": {
+          "const": true
+        },
+        "mechanismIdle": {
+          "const": true
+        },
+        "binAvailable": {
+          "const": true
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "source",
+        "sessionId",
+        "operationId",
+        "eventId",
+        "sequence",
+        "occurredAt",
+        "type"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "proposal-1"
+        },
+        "source": {
+          "const": "mock"
+        },
+        "sessionId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "operationId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "eventId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurredAt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "type": {
+          "const": "bin_full"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "source",
+        "sessionId",
+        "operationId",
+        "eventId",
+        "sequence",
+        "occurredAt",
+        "type",
+        "reason"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "proposal-1"
+        },
+        "source": {
+          "const": "mock"
+        },
+        "sessionId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "operationId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "eventId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]{1,80}$"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurredAt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "type": {
+          "const": "device_error"
+        },
+        "reason": {
+          "enum": [
+            "device_failure",
+            "disconnected"
+          ]
+        }
+      }
+    }
+  ]
+}

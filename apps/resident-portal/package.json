@@ -1,0 +1,6 @@
+{
+  "name": "@smartcycle/resident-portal", "version": "0.1.0", "private": true, "type": "module",
+  "scripts": {"dev":"vite --host 127.0.0.1 --port 5174 --strictPort", "build":"tsc --noEmit && vite build", "typecheck":"tsc --noEmit"},
+  "dependencies": {"@smartcycle/contracts":"*", "react":"^19.3.1", "react-dom":"^19.3.0", "lucide-react":"^1.63.0"},
+  "devDependencies": {"@vitejs/plugin-react":"^6.1.2", "vite":"^8.3.5", "typescript":"^6.0.3", "@types/react":"^19.3.0", "@types/react-dom":"^19.3.0", "@types/node":"^26.6.5"}
+}

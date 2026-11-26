@@ -1,0 +1,22 @@
+:root {
+  font-family: "Segoe UI", Arial, sans-serif;
+  color-scheme: light;
+  color: var(--color-ink);
+  font-synthesis: none;
+  --color-leaf: #58B947;
+  --color-white: #FFFFFF;
+  --color-green: #008F4C;
+  --color-green-dark: #075C36;
+  --color-yellow: #F5D547;
+  --color-ink: #18352A;
+  --color-muted: #52675C;
+  --color-soft-green: #F2F8F3;
+  --color-soft-yellow: #FFF4C9;
+  --color-border: #DCE8DF;
+  --color-focus: #8B6500;
+  --space-shell: clamp(24px, 4.2vw, 84px);
+  --font-display: clamp(46px, 4.45vw, 82px);
+  --touch-min: 56px;
+  --radius-control: 16px;
+  --radius-pill: 999px;
+}

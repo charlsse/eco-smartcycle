@@ -1,0 +1,52 @@
+{
+  "name": "eco-smartcycle",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/kiosk",
+    "packages/contracts",
+    "apps/resident-portal"
+  ],
+  "engines": {
+    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
+  },
+  "scripts": {
+    "dev": "npm run dev --workspace @smartcycle/kiosk",
+    "dev:official": "node scripts/dev-local.mjs --official",
+    "hardware:setup": "node scripts/setup-tested-hardware.mjs",
+    "dev:hardware": "node scripts/dev-hardware.mjs",
+    "build:official": "npm run build --workspace @smartcycle/kiosk",
+    "build": "npm run build --workspace @smartcycle/kiosk",
+    "typecheck": "npm run typecheck --workspace @smartcycle/kiosk",
+    "lint": "npm run lint --workspace @smartcycle/kiosk",
+    "test": "npm run test --workspace @smartcycle/kiosk",
+    "test:browser": "playwright test",
+    "test:production": "node scripts/test-production.mjs",
+    "test:browser:isolated": "node scripts/test-browser.mjs",
+    "test:gateway:integration": "node scripts/test-browser.mjs --gateway",
+    "test:central:integration": "node scripts/test-browser.mjs --central",
+    "dev:resident": "npm run dev --workspace @smartcycle/resident-portal",
+    "build:resident": "npm run build --workspace @smartcycle/resident-portal",
+    "build:all": "npm run build && npm run build:resident",
+    "test:resident:integration": "node scripts/test-resident.mjs",
+    "dev:resident:tunnel": "node scripts/dev-resident-tunnel.mjs",
+    "test:resident:entry": "node scripts/test-resident-entry.mjs",
+    "test:resident:delivery": "node --test scripts/test-otp-delivery.mjs",
+    "test:resident:delivery:browser": "node scripts/test-resident-delivery-browser.mjs",
+    "dev:resident:cloudflare": "node scripts/dev-resident-cloudflare.mjs",
+    "stop:resident:tunnel": "node scripts/stop-resident-tunnel.mjs",
+    "test:resident:cloudflare": "node --test scripts/test-cloudflare-entry.mjs",
+    "serial:list": "node apps/serial-bridge/src/main.mjs --list",
+    "serial:bridge": "node apps/serial-bridge/src/main.mjs",
+    "serial:bench": "node apps/serial-bridge/src/bench.mjs",
+    "serial:weight-setup": "node apps/serial-bridge/src/weight-setup.mjs",
+    "test:serial": "node --test apps/serial-bridge/tests/*.test.mjs",
+    "test:serial:integration": "node scripts/test-resident.mjs --serial serial.spec.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.1"
+  },
+  "dependencies": {
+    "serialport": "^13.0.0"
+  }
+}

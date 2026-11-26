@@ -1,0 +1,28 @@
+# Example only. An administrator must review user, permissions, paths and environment.
+[Unit]
+Description=SmartCycle local mock gateway
+After=local-fs.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=smartcycle
+Group=smartcycle
+WorkingDirectory=/var/lib/smartcycle
+EnvironmentFile=/etc/smartcycle/gateway.env
+ExecStart=/opt/smartcycle/current/apps/hardware-gateway/.venv/bin/python -m smartcycle_gateway --serve
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/smartcycle
+UMask=0077
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

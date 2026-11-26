@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS administrators (
+ id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, password TEXT NOT NULL,
+ enabled INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL
+);

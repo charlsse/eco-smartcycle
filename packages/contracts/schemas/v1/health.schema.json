@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SmartCycle local API health v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "service", "status", "database"],
+  "properties": {
+    "schemaVersion": { "const": "1" },
+    "service": { "const": "smartcycle-local-api" },
+    "status": { "enum": ["ok", "degraded"] },
+    "database": { "enum": ["connected", "unavailable"] }
+  },
+  "oneOf": [
+    { "properties": { "status": { "const": "ok" }, "database": { "const": "connected" } } },
+    { "properties": { "status": { "const": "degraded" }, "database": { "const": "unavailable" } } }
+  ]
+}

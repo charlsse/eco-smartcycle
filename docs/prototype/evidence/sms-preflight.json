@@ -1,0 +1,6 @@
+{
+  "capturedAtUtc": "2026-11-08T14:25:10.592048+00:00",
+  "exitCode": 0,
+  "stdout": "{\n    \"enabled\": false,\n    \"accountConfigured\": false,\n    \"credentialConfigured\": false,\n    \"messagingServiceConfigured\": false,\n    \"approvedRecipientConfigured\": false,\n    \"operatorApproved\": false\n}\nConfiguration-only check. No network request or SMS sent; credentials and recipient ownership are not verified.\n",
+  "stderr": ""
+}

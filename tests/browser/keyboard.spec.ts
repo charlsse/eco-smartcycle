@@ -1,0 +1,36 @@
+import { test, expect } from './fixtures'
+import { resolve } from 'node:path'
+
+test('touchscreen keys edit controlled fields, preserve selection and stay below the active input', async ({ page }, info) => {
+  await page.goto('/#qr')
+  const field = page.getByLabel('Resident QR code')
+  await field.fill('DEMO-00')
+  const keyboard = page.getByRole('group', { name: 'Touchscreen keyboard' })
+  await expect(keyboard).toBeVisible()
+  await keyboard.getByRole('button', { name: '1', exact: true }).click()
+  await expect(field).toHaveValue('DEMO-001')
+  await keyboard.getByRole('button', { name: 'Backspace', exact: true }).click()
+  await keyboard.getByRole('button', { name: '1', exact: true }).click()
+  await expect(field).toHaveValue('DEMO-001')
+  const inputBox = (await field.boundingBox())!, keyboardBox = (await keyboard.boundingBox())!
+  expect(inputBox.y + inputBox.height).toBeLessThanOrEqual(keyboardBox.y)
+  await page.screenshot({ path: resolve('docs/approved-flow/screenshots', 'keyboard-' + info.project.name + '.png') })
+  // A submit tap must reach the control even while the keyboard is visible.
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Continue to recycling' })).toBeVisible()
+  await expect(keyboard).toHaveCount(0)
+  await page.getByRole('button', { name: 'Continue to recycling' }).click()
+  const weight = page.getByLabel('Simulated weight (g)')
+  await weight.click()
+  await expect(keyboard).toBeVisible()
+  await expect(keyboard.getByRole('button', { name: 'q', exact: true })).toHaveCount(0)
+  await keyboard.getByRole('button', { name: 'Clear', exact: true }).click()
+  await keyboard.getByRole('button', { name: '2', exact: true }).click()
+  await keyboard.getByRole('button', { name: '5', exact: true }).click()
+  await expect(weight).toHaveValue('25')
+  await page.screenshot({ path: resolve('docs/approved-flow/screenshots', 'keypad-' + info.project.name + '.png') })
+  await keyboard.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(weight).toHaveAttribute('type', 'number')
+  await expect(weight).toHaveValue('25')
+  await expect(keyboard).toHaveCount(0)
+})

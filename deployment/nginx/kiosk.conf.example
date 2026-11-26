@@ -1,0 +1,47 @@
+# Review and adapt; not installed automatically. Include in nginx's http context.
+# All paths and the PHP-FPM socket must match the target machine.
+map "$http_origin|$http_sec_fetch_site" $kiosk_same_origin {
+    default 0;
+    "~^http://127\.0\.0\.1:8080\|" 1;
+    "|same-origin" 1;
+}
+server {
+    listen 127.0.0.1:8080 default_server;
+    server_name 127.0.0.1;
+    if ($http_host != "127.0.0.1:8080") { return 444; }
+    root /opt/smartcycle/current/apps/kiosk/dist;
+    index index.html;
+    server_tokens off;
+    client_max_body_size 16k;
+    error_page 503 /maintenance.html;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header X-Frame-Options DENY always;
+
+    location ~ ^/local-api/(?<kiosk_path>.*)$ {
+        if ($kiosk_same_origin = 0) { return 403; }
+        set $kiosk_api_uri /api/v1/$kiosk_path;
+        include /etc/smartcycle/fastcgi-kiosk.conf;
+        # Private, root-owned file: fastcgi_param HTTP_AUTHORIZATION "Bearer <device token>";
+        # Never copy this credential into the public build or source repository.
+        include /etc/smartcycle/device-authorization.conf;
+    }
+    location = /api/health {
+        set $kiosk_api_uri /api/health;
+        include /etc/smartcycle/fastcgi-kiosk.conf;
+    }
+    location /api/ { return 404; }
+    location ~ /\. { return 404; }
+    location ~* \.(php|sqlite|env|log)$ { return 404; }
+    location /assets/ { try_files $uri =404; expires 1y; }
+    location = /index.html {
+        if (-f /var/lib/smartcycle/maintenance.flag) { return 503; }
+        add_header Cache-Control "no-store";
+    }
+    location = /maintenance.html { add_header Cache-Control "no-store" always; }
+    location / {
+        # Pair this operator-controlled flag with Laravel maintenance mode.
+        if (-f /var/lib/smartcycle/maintenance.flag) { return 503; }
+        try_files $uri $uri/ /index.html;
+    }
+}

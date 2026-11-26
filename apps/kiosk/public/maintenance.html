@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E.CO SmartCycle — Maintenance</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#fff;color:#18352a;font-family:"Segoe UI",Arial,sans-serif;display:flex;flex-direction:column;padding:32px 5vw;border-top:7px solid #075c36}header{display:flex;align-items:center;justify-content:space-between;gap:24px;border-bottom:1px solid #e5ebe2;padding-bottom:24px}.brand{font-size:28px;font-weight:800;color:#075c36}.partner{display:flex;align-items:center;gap:12px}.partner img{width:64px;height:64px}main{flex:1;display:grid;place-content:center;text-align:center;justify-items:center;gap:22px}.icon{font-size:48px;background:#f5d547;border-radius:24px;padding:20px}h1{font-size:clamp(36px,4vw,64px);margin:0}p{font-size:22px;line-height:1.5;max-width:760px;margin:0}.notice{color:#075c36;background:#f2f8f3;padding:18px 24px;border-radius:16px}button{min-height:56px;min-width:120px;border:1px solid #075c36;border-radius:16px;background:#fff;color:#075c36;font:700 18px "Segoe UI",Arial;cursor:pointer;padding:12px 20px}button[aria-pressed=true]{color:#fff;background:#075c36}button:focus-visible{outline:4px solid #8b6500;outline-offset:4px}nav{display:flex;gap:12px}footer{font-size:16px;text-align:center;padding-top:24px}
+</style>
+<header><div class="brand">E.CO SmartCycle</div><div class="partner"><img src="/assets/barangay-cembo-logo.png" alt="Barangay Cembo"><strong>Barangay Cembo</strong></div><nav aria-label="Choose language"><button id="en" aria-pressed="true">English</button><button id="fil" aria-pressed="false">Filipino</button></nav></header>
+<main><div class="icon" aria-hidden="true">↻</div><h1 id="title">Temporarily unavailable</h1><p id="message">The kiosk is being checked. Please do not insert a bottle.</p><p class="notice" id="notice">Existing transactions are retained. Please ask an operator for assistance.</p></main>
+<footer id="footer">Maintenance mode · Bottle acceptance is unavailable</footer>
+<script>
+const copy={en:['Temporarily unavailable','The kiosk is being checked. Please do not insert a bottle.','Existing transactions are retained. Please ask an operator for assistance.','Maintenance mode · Bottle acceptance is unavailable'],fil:['Pansamantalang hindi magagamit','Sinusuri ang kiosk. Huwag munang magpasok ng bote.','Nananatiling naka-save ang mga transaksyon. Humingi ng tulong sa operator.','Maintenance mode · Hindi tumatanggap ng bote']};
+for(const language of ['en','fil'])document.getElementById(language).onclick=()=>{document.documentElement.lang=language;['title','message','notice','footer'].forEach((id,i)=>document.getElementById(id).textContent=copy[language][i]);for(const code of ['en','fil'])document.getElementById(code).setAttribute('aria-pressed',String(code===language))};
+</script>
+</html>
