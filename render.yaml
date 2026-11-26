@@ -1,0 +1,71 @@
+# Paid persistent storage is required for SQLite. Review Render's cost before applying.
+services:
+  - type: web
+    name: eco-smartcycle-resident
+    runtime: docker
+    plan: starter
+    region: singapore
+    branch: main
+    dockerfilePath: ./deployment/render/Dockerfile
+    dockerContext: .
+    autoDeployTrigger: 'off'
+    healthCheckPath: /resident-api/session
+    disk:
+      name: resident-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: KIOSK_DEVICE_ID
+        sync: false
+      - key: KIOSK_DEVICE_TOKEN
+        sync: false
+      - key: SMARTCYCLE_CAPSTONE_HOSTING
+        value: "true"
+      - key: APP_ENV
+        value: local
+      - key: APP_DEBUG
+        value: "false"
+      - key: RESIDENT_DEVELOPMENT_ENABLED
+        value: "true"
+      - key: RESIDENT_REMOTE_DEVICE_API
+        value: "true"
+      - key: RESIDENT_DATABASE
+        value: /var/data/resident.sqlite
+      - key: RESIDENT_ALLOW_LOOPBACK_LINKS
+        value: "false"
+      - key: RESIDENT_SUPERVISED_SMS_ENABLED
+        value: "false"
+      - key: RESIDENT_MOCK_CONFIRMATION
+        value: pending
+      - key: RESIDENT_SMS_DRIVER
+        value: textbee
+      - key: RESIDENT_SMS_REAL_ENABLED
+        value: "true"
+      - key: RESIDENT_SMS_REQUIRE_REAL
+        value: "true"
+      - key: TEXTBEE_API_KEY
+        sync: false
+      - key: TEXTBEE_DEVICE_ID
+        sync: false
+      - key: TEXTBEE_ALLOWED_RECIPIENTS
+        sync: false
+      - key: TEXTBEE_HOURLY_BUDGET
+        value: "20"
+      - key: TEXTBEE_DAILY_BUDGET
+        value: "50"
+      - key: SESSION_DRIVER
+        value: file
+      - key: SESSION_COOKIE
+        value: smartcycle_resident_hosted
+      - key: SESSION_SECURE_COOKIE
+        value: "true"
+      - key: SESSION_HTTP_ONLY
+        value: "true"
+      - key: SESSION_SAME_SITE
+        value: lax
+      - key: CACHE_STORE
+        value: file
+      - key: LOG_CHANNEL
+        value: stderr
