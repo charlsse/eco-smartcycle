@@ -1,5 +1,7 @@
 ﻿# ESP32 USB integration: setup, protocol, tests and physical verification
 
+Current policy: USB passages are observations only, with no confirmed deposits or points. See [deposit verification](../architecture/deposit-verification.md) and [selected components and disabled two-servo foundation](selected-components-and-servos.md). Manual mode supports clearance-checked continuation, not acceptance.
+
 ## Current result and stage boundaries
 
 Current follow-up: physical COM5 JSON communication and hello handshake have

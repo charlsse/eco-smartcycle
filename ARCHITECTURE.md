@@ -1,3 +1,7 @@
+# Current deposit boundary
+
+USB observations never promote themselves to physical deposits or points. See [current deposit policy](docs/architecture/deposit-verification.md). Two-servo simulation is a separate non-actuating commissioning foundation; GPIO18/19 are proposed only. Account/QR, outbox and receipt boundaries are preserved. The older phase descriptions below are historical.
+
 # Resident Portal extension (2026-11-08)
 
 The separate resident frontend and isolated account API now exist. See [application boundaries, QR flow and deliberate production migration](docs/architecture/resident-portal.md) and [development/deployment instructions](docs/deployment/resident-portal.md). The Phase 7/8 architecture below remains the foundation; statements describing the portal as future work are historical. Existing mock authority and hardware restrictions remain in force.

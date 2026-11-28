@@ -1,3 +1,7 @@
+## Current verification and safety policy
+
+See [deposit verification](docs/architecture/deposit-verification.md), [selected hardware and two-servo simulation](docs/hardware/selected-components-and-servos.md), and [additive database preflight](docs/deployment/schema-preflight.md). USB passages are observations only and cannot earn points. Real actuation and material recognition remain uncommissioned. Historical phase reports below describe earlier behavior; retain them as evidence, not current acceptance policy.
+
 ## Admin console
 
 Official SMS-connected kiosk: run `npm.cmd run dev:official` and open **http://127.0.0.1:5173/official/**. The local phone-free demo remains at **http://127.0.0.1:5173/**. See [official kiosk entry](apps/kiosk/official/README.md).

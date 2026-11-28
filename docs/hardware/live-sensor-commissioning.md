@@ -1,5 +1,7 @@
 # Live sensor commissioning
 
+Current policy: USB passages are observations only, with no confirmed deposits or points. See [deposit verification](../architecture/deposit-verification.md) and [selected components and disabled two-servo foundation](selected-components-and-servos.md). Manual mode supports clearance-checked continuation, not acceptance.
+
 The JSON protocol remains `smartcycle-usb-1`, 115200 baud, board ID
 `smartcycle-esp32-001`. Sensor GPIO activation is still blocked by
 `WIRING_REVIEWED=false` in `firmware/esp32-usb/board_config.h`.
