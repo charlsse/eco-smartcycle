@@ -126,3 +126,25 @@ test('loopback API preserves authentication, Origin/Host restrictions, body limi
     assert.equal((await fetch(root+'/v1/commands',{headers:{...headers,'Content-Type':'application/json'},method:'POST',body:'x'.repeat(5000)})).status,413)
   }finally{server.closeAllConnections();await new Promise(r=>server.close(r));s.journal.close()}
 })
+
+test('silent open USB is reopened without resuming an interrupted operation', async()=>{
+  class Port extends EventEmitter {
+    static list=async()=>[{path:'COM5'}]
+    constructor(options){super();this.options=options;this.isOpen=false}
+    open(done){this.isOpen=true;done()}
+    close(done){this.isOpen=false;done()}
+    set(lines,done){this.lines=lines;done()}
+  }
+  const s=setup(), transport=new UsbTransport(s.g,{port:'COM5'},Port)
+  transport.stopped=false;await transport.connect()
+  const old=transport.port
+  assert.deepEqual(old.lines,{dtr:false,rts:false})
+  s.advance(6000);transport.tick()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(old.isOpen,false)
+  assert.notEqual(transport.port,old)
+  assert.equal(s.g.phase,'ERROR')
+  assert.equal(s.g.operation,s.op)
+  assert.equal(s.g.status().connection,'disconnected')
+  transport.stop();s.journal.close()
+})

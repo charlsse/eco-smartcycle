@@ -31,7 +31,17 @@ function stop() {
   }
 }
 process.on('SIGINT', stop); process.on('SIGTERM', stop)
-start(process.execPath, ['--env-file=apps/serial-bridge/.env', 'apps/serial-bridge/src/main.mjs'])
+let reuseBridge = false
+try {
+  const response = await fetch(localEnv.GATEWAY_URL + '/v1/status', { headers: { Authorization: 'Bearer ' + readFileSync(localEnv.GATEWAY_TOKEN_FILE, 'utf8').trim() }, signal: AbortSignal.timeout(3000) })
+  const status = await response.json()
+  if (!response.ok || status.mode !== 'usb-serial-1') throw Error('An incompatible gateway occupies the configured port')
+  reuseBridge = true
+} catch (error) {
+  if (error.cause?.code !== 'ECONNREFUSED') throw error
+}
+if (reuseBridge) console.log('Reusing the authenticated local USB bridge; no second COM5 owner started.')
+else start(process.execPath, ['--env-file=apps/serial-bridge/.env', 'apps/serial-bridge/src/main.mjs'])
 start(process.execPath, ['scripts/dev-local.mjs', '--official'], process.cwd(), {...process.env, SMARTCYCLE_LOCAL_API_PORT: process.env.SMARTCYCLE_LOCAL_API_PORT || '8001'}, true)
 start(php, ['artisan', 'smartcycle:gateway-poll', device, '--watch'], resolve('apps/local-api'))
 if (localEnv.CENTRAL_SYNC_ENABLED === 'true') start(php, ['artisan', 'smartcycle:sync', device, '--watch'], resolve('apps/local-api'))

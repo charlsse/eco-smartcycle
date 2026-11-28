@@ -1,7 +1,7 @@
 import { createInterface } from 'node:readline/promises'
 import { stdin, stdout } from 'node:process'
 import { spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fitWeight } from './weight.mjs'
@@ -13,6 +13,18 @@ if (!/^COM[1-9][0-9]*$/i.test(port) || !Number.isFinite(grams) || grams <= 0) {
   process.exit(1)
 }
 const bench = fileURLToPath(new URL('./bench.mjs', import.meta.url))
+if (existsSync('apps/serial-bridge/.env')) {
+  const settings = Object.fromEntries(readFileSync('apps/serial-bridge/.env', 'utf8').split(/\r?\n/).filter(line => /^[A-Z_]+=/.test(line)).map(line => { const at = line.indexOf('='); return [line.slice(0, at), line.slice(at + 1).replace(/^["']|["']$/g, '')] }))
+  const lock = resolve(settings.SMARTCYCLE_SERIAL_JOURNAL || '.tools/serial-bridge/gateway.sqlite') + '.lock'
+  if (settings.SMARTCYCLE_SERIAL_PORT?.toUpperCase() === port.toUpperCase() && existsSync(lock)) {
+    let running = false
+    try { const owner = JSON.parse(readFileSync(lock, 'utf8')); process.kill(owner.pid, 0); running = true } catch (error) { if (error.code !== 'ESRCH') running = true }
+    if (running) {
+      console.error(`${port} is owned by the SmartCycle USB bridge. Finish the session safely and stop the hardware launcher/bridge before bench calibration. Do not run both together. Existing kiosk calibration is unchanged.`)
+      process.exit(1)
+    }
+  }
+}
 const terminal = createInterface({ input: stdin, output: stdout })
 function capture(file) {
   return new Promise((resolveCapture, reject) => {

@@ -31,7 +31,7 @@ export class SerialGateway {
     this.clearSamples = []; this.transportOpen = false; this.presenceCount = 0; this.clearCount = 0; this.passageCount = 0; this.passageStarted = 0; this.measuredAt = 0; this.bound = false; this.dedup = new Map()
   }
   status() {
-    return { mode: 'usb-serial-1', protocolVersion: 'esp32-usb-events-1', serialProtocolVersion: VERSION, journalId: this.journal.get('id'), cursor: this.journal.cursor(), operationId: this.operation, phase: this.phase, gateState: 'unknown', connection: this.transportOpen && this.lastSeen && this.now() - this.lastSeen < 2500 ? 'connected' : 'disconnected', diagnostics: { boardId: this.boardId, servoEnabled: false, rewardsEnabled: false, calibrated: !!this.calibration, calibrationId: this.calibration?.id ?? null, bound: this.bound, authorized: this.authorizedUntil > this.now(), fault: this.faultReason, sensors: this.samples, pendingCommands: this.pending.size } }
+    return { mode: 'usb-serial-1', protocolVersion: 'esp32-usb-events-1', serialProtocolVersion: VERSION, journalId: this.journal.get('id'), cursor: this.journal.cursor(), operationId: this.operation, phase: this.phase, gateState: 'unknown', connection: this.transportOpen && this.lastSeen && this.now() - this.lastSeen < 2500 ? 'connected' : 'disconnected', diagnostics: { transport: this.transportStats ?? null, boardId: this.boardId, servoEnabled: false, rewardsEnabled: false, calibrated: !!this.calibration, calibrationId: this.calibration?.id ?? null, bound: this.bound, authorized: this.authorizedUntil > this.now(), fault: this.faultReason, sensors: this.samples, pendingCommands: this.pending.size } }
   }
   emit(eventType, payload = {}) {
     if (!this.operation) return
@@ -43,7 +43,7 @@ export class SerialGateway {
   fault(reason) {
     if (['disconnected','heartbeat_timeout'].includes(reason)) this.samples = null
     this.faultReason = reason; this.bound = false; this.authorizedUntil = 0; this.weight.reset()
-    if (this.operation && this.phase !== 'ERROR') { this.phase = 'ERROR'; this.emit('device_error', { reason: reason === 'disconnected' ? 'disconnected' : 'device_failure' }) }
+    if (this.operation && this.phase !== 'ERROR') { this.phase = 'ERROR'; this.emit('device_error', { reason: ({disconnected:'disconnected',unstable_weight_timeout:'unstable_weight',heartbeat_timeout:'communication_timeout',command_timeout:'communication_timeout',incomplete_passage:'sensor_failure'})[reason] ?? 'device_failure' }) }
   }
   opened() { this.transportOpen = true; this.lastSeen = 0; this.bootId = null; this.bound = false; this.weight.reset() }
   disconnected() { this.transportOpen = false; this.lastSeen = 0; this.clearSamples = []; this.pending.clear(); this.fault('disconnected') }
@@ -158,7 +158,7 @@ export class SerialGateway {
         this.send('clear_operation'); this.operation = null; this.authorizedUntil = 0; this.bound = false; this.phase = 'WAITING'; this.faultReason = null; this.journal.set('operation', null)
       } else if (body.action === 'release_operation') {
         exact(body.payload, [])
-        if (this.phase !== 'WAITING' || !this.samples || this.samples.presence !== false || this.pending.size) throw Error('review_required')
+        if (this.phase !== 'WAITING' || this.status().connection !== 'connected' || !this.samples || this.samples.presence !== false || this.pending.size || (this.calibration && (this.clearSamples.length < 8 || this.now() - this.clearSamples[0] < 750))) throw Error('review_required')
         this.send('clear_operation'); this.operation = null; this.authorizedUntil = 0; this.bound = false; this.journal.set('operation', null)
       } else if (body.action === 'inhibit_operation') {
         exact(body.payload, []); this.send('inhibit'); this.fault('backend_inhibited')

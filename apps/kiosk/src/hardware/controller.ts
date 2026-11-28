@@ -24,6 +24,7 @@ export class BottleController {
   }
   canEnd = () => !this.state.sessionId || this.state.phase === 'WAITING'
   clear() { if (!this.canEnd()) return false; this.state = this.empty(); this.listeners.forEach(fn => fn()); return true }
+  clearCompletedSession() { this.state = this.empty(); this.listeners.forEach(fn => fn()) }
   private fail(reason: Failure) { this.set({ phase: 'ERROR', failure: reason, gate: 'unknown', deadline: null, recoveryId: null }) }
   requestEnd() { this.ending = true; if (!this.canEnd()) this.fail('session_end') }
   disconnect = () => { if (this.state.sessionId) { this.set({ connected: false }); this.fail('disconnected') } }

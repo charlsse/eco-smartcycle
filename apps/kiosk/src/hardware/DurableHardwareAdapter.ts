@@ -6,6 +6,7 @@ export interface HardwareAdapter {
   readonly enabled: boolean
   readonly remoteGateway?: boolean
   readonly physicalSerial?: boolean
+  nextBottle?(): void
   emit(type: HardwareEventType, weightGrams?: number): boolean
   disconnect(): void; reconnect(): void; requestRecovery(): void
 }
@@ -70,6 +71,7 @@ export class DurableHardwareAdapter implements HardwareAdapter {
     }
   }
   complete = () => { this.completionRequested = true; this.flushCompletion() }
+  nextBottle = () => { if (this.snapshot) this.write(`/sessions/${this.snapshot.session.id}/next`, {}, false) }
   emit(type: HardwareEventType, weightGrams = 20): boolean { return this.send(type, weightGrams) }
   private send(type: HardwareEventType, weightGrams = 20, reason = 'device_failure') {
     const s = this.snapshot

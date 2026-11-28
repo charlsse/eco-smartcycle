@@ -1,11 +1,11 @@
-﻿import type { Language } from './translations'
+import type { Language } from './translations'
 const en = {
   initializing: 'Preparing the recycling machine', initializationUnavailable: 'The machine is not ready yet',
   initializationWait: 'Checking the machine and account service. Please wait before inserting a bottle.',
   initializationConnection: 'The machine could not connect to its account service. Check the local services, then retry.',
   initializationAuthorization: 'The machine could not verify its credentials. Ask the operator to check device access.',
   initializationConfiguration: 'The account service is unavailable. Start the official kiosk services, then retry.',
-  initializationHelp: 'Initialization did not complete. Retry or cancel to return to the start.',
+  initializationHelp: 'Kiosk temporarily unavailable. Please contact the administrator.',
   retryInitialization: 'Retry initialization',
   cancel: 'Cancel session', qrTitle: 'Let’s get to know you.', qrDescription: 'Scan your resident QR code to begin.',
   dev: 'Resident QR identification', payload: 'Resident QR code', hint: 'Enter the code shown on your resident QR.', scan: 'Continue', scanning: 'Identifying…',

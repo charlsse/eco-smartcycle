@@ -132,7 +132,7 @@ try {
   entry.activateOrigin(origin)
   const host = new URL(origin).host
   if ((await entryCheck('/resident-api/session', host)).status !== 200 || (await entryCheck('/', host)).status !== 200) throw Error('Resident API/frontend readiness failed')
-  const blocked = ['/device-api/readiness', '/local-api', '/api/v1/events', '/gateway', '/.env', '/@vite/client', '/src/main.tsx', '/mobile-schema.sql', '/metrics', '/__resident-entry-ready']
+  const blocked = ['/admin', '/admin-api/maintenance', '/device-api/readiness', '/local-api', '/api/v1/events', '/gateway', '/.env', '/@vite/client', '/src/main.tsx', '/mobile-schema.sql', '/metrics', '/__resident-entry-ready']
   for (const path of blocked) if ((await entryCheck(path, host)).status !== 404) throw Error('Private route boundary failed: ' + path)
   const session = await wait(origin + '/resident-api/session', agent)
   if (!('csrfToken' in await session.json()) || !session.headers.getSetCookie().some(c => c.startsWith('smartcycle_resident_tunnel=') && /secure/i.test(c) && /httponly/i.test(c))) throw Error('Public session security check failed')
@@ -141,7 +141,7 @@ try {
   }
   edit(resolve('apps/local-api/.env'), { CENTRAL_SYNC_ENABLED: 'true', CENTRAL_DRIVER: 'resident-loopback', CENTRAL_RESIDENT_LOOPBACK_ENABLED: 'true', CENTRAL_API_URL: 'http://127.0.0.1:8003/device-api', KIOSK_REGISTRATION_ENABLED: 'true' })
   edit(resolve('apps/kiosk/.env.local'), { VITE_RESIDENT_PORTAL_URL: origin })
-  start(process.execPath, [resolve('scripts/dev-local.mjs')], { cwd: root, stdio: 'inherit' })
+  start(process.execPath, [resolve('scripts/dev-local.mjs')], { cwd: root, env: { ...process.env, SMARTCYCLE_LOCAL_API_PORT: process.env.SMARTCYCLE_LOCAL_API_PORT || '8001' }, stdio: 'inherit' })
   saveStatus()
   console.log(`Cloudflare Resident Portal: ${origin}\nPrivate entry: 127.0.0.1:8085; central API: 127.0.0.1:8003\nSMS: TextBee real OTP; device readiness, recipient restrictions and budgets enforced; no automatic sends or retries. Existing accounts and ledger preserved.\nRefresh the kiosk and request a new QR after each tunnel change. Old-origin/old-session QR claims are rejected.\nStop: npm.cmd run stop:resident:tunnel (or Ctrl+C). Real smartphone testing remains required.`)
   monitor = setInterval(() => {

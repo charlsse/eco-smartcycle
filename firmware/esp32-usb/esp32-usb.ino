@@ -9,6 +9,7 @@
 #else
 #include "board_config.example.h"
 #endif
+#include "servo_config.example.h"
 
 // Raw ADC counts: grams are calibrated on the host, not on this board.
 #ifndef WEIGHT_BEEP_CHANGE_COUNTS

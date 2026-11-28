@@ -4,7 +4,7 @@ import type { KioskLink, LinkStatus } from '@smartcycle/contracts'
 import { localRequest } from '../services/localApi'
 import type { Language } from '../i18n/translations'
 
-export function ResidentLink({ onLinked, language = 'en', sensorOnly = false }: { sensorOnly?: boolean; onLinked: (identifier: string) => void | Promise<void>; language?: Language }) {
+export function ResidentLink({ onLinked, language = 'en' }: { sensorOnly?: boolean; onLinked: (identifier: string) => void | Promise<void>; language?: Language }) {
   const [image, setImage] = useState(''), [error, setError] = useState(false), [attempt, setAttempt] = useState(0)
   const [expires, setExpires] = useState(0), [remaining, setRemaining] = useState(0)
   const [pairingCode, setPairingCode] = useState('')
@@ -52,7 +52,7 @@ export function ResidentLink({ onLinked, language = 'en', sensorOnly = false }: 
     {image && remaining > 0 ? <img src={image} width="320" height="320" alt={fil ? 'QR para sa ligtas na pagkonekta ng account' : 'Scan to link your account to this inspected bottle session'}/> : !error && expires === 0 && <p role="status">{fil ? 'Inihahanda ang ligtas na code...' : 'Preparing your secure code...'}</p>}
     <p role="status">{image && remaining > 0 ? (fil ? 'Naghihintay sa pag-sign in / ' : 'Waiting for sign-in / ') + remaining + 's' : ''}</p>
     {image && remaining > 0 && <p>{fil ? 'Itugma ang code sa telepono: ' : 'Match this code on your phone: '}<strong>{pairingCode}</strong></p>}
-    <small>{sensorOnly ? (fil ? 'Pagsusuri ng sensor lamang. Hindi pinapagana ang gate o Eco-Points.' : 'Manual bottle passage. Keep the bottle still until weighing completes.') : fil ? 'Pagsubok lamang / sarado ang gate hanggang makilala ang residente.' : 'Secure account linking. Authenticate before depositing your bottle.'}</small>
+    <small>{fil ? 'Ligtas na ikonekta ang iyong Resident Account bago magpasok ng bote.' : 'Securely link your Resident Account before inserting a bottle.'}</small>
     {(error || (expires > 0 && remaining === 0)) && <p role="alert">{fil ? 'Expired o hindi magamit ang code. Suriin ang koneksyon at HTTPS portal.' : 'Code expired or linking unavailable. Check connectivity and the HTTPS portal configuration.'}</p>}
     <button className="touch-button touch-button--secondary" onClick={() => { setExpires(0); setAttempt(n => n + 1) }}>{fil ? 'Bagong code' : 'New code'}</button>
   </div>

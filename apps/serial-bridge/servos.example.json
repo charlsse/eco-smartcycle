@@ -1,0 +1,7 @@
+{
+  "physicalEnabled": false,
+  "channels": [
+    {"id":"servo-a","gpio":18,"role":null,"minDegrees":null,"maxDegrees":null,"initialDegrees":null,"recoveryDegrees":null,"timeoutMs":null},
+    {"id":"servo-b","gpio":19,"role":null,"minDegrees":null,"maxDegrees":null,"initialDegrees":null,"recoveryDegrees":null,"timeoutMs":null}
+  ]
+}

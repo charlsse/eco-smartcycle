@@ -21,7 +21,16 @@ if (process.argv.includes('--list')) {
   if (!Number.isInteger(listenPort) || listenPort < 1024 || listenPort > 65535) throw Error('Invalid loopback port')
   const config = env.SMARTCYCLE_CALIBRATION_FILE ? calibration(strictJson(readFileSync(env.SMARTCYCLE_CALIBRATION_FILE, 'utf8'))) : null
   mkdirSync(dirname(file), { recursive: true })
-  const lock = file + '.lock', lease = openSync(lock, 'wx')
+  const lock = file + '.lock'
+  let lease
+  try { lease = openSync(lock, 'wx') } catch (error) {
+    if (error.code !== 'EEXIST') throw error
+    const previous = JSON.parse(readFileSync(lock, 'utf8'))
+    if (previous.journal !== file || !Number.isSafeInteger(previous.pid) || previous.pid < 1) throw Error('Review the invalid bridge lock; journal preserved')
+    try { process.kill(previous.pid, 0); throw Error('The USB bridge is already running') }
+    catch (owner) { if (owner.code !== 'ESRCH') throw owner }
+    unlinkSync(lock); lease = openSync(lock, 'wx')
+  }
   writeFileSync(lease, JSON.stringify({ pid: process.pid, journal: file })); closeSync(lease)
   const journal = new Journal(file)
   let transport

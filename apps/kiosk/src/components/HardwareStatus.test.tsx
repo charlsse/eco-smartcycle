@@ -1,31 +1,26 @@
-﻿import { render, screen } from '@testing-library/react'
+﻿import { render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { HardwareStatus } from './HardwareStatus'
-
-afterEach(()=>vi.unstubAllGlobals())
-it('shows live sensor diagnostics and the gate/reward lock without claiming an accepted bottle',async()=>{
-  vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify({hardware:{mode:'usb-serial',connection:'connected',calibrated:true,servoEnabled:false,rewardsEnabled:false,presence:true,raw:-1000,weightGrams:20,distanceCm:25,passage:'observed'}}))))
+afterEach(() => vi.unstubAllGlobals())
+it('keeps healthy technical readings out of the public kiosk', async () => {
+  const fetch = vi.fn(async () => new Response(JSON.stringify({hardware:{connection:'connected',calibrated:true,fault:null,presence:false,raw:-1000,distanceCm:25}})))
+  vi.stubGlobal('fetch', fetch)
   render(<HardwareStatus enabled/>)
-  expect(await screen.findByText(/Drop-path passage observed/)).toBeVisible()
-  expect(screen.getByRole('complementary')).toHaveTextContent('Gate disabled')
-  expect(screen.getByRole('complementary')).toHaveTextContent('20.00 g')
-  expect(screen.queryByText('Bottle Accepted!')).not.toBeInTheDocument()
+  await waitFor(() => expect(fetch).toHaveBeenCalledOnce())
+  expect(screen.queryByText(/HX711|Sensor diagnostics|Gate disabled|Drop-path/)).not.toBeInTheDocument()
 })
-it('clears stale readings when the bridge cannot be reached',async()=>{
-  vi.stubGlobal('fetch',vi.fn().mockRejectedValue(new Error('offline')))
+it('shows an honest friendly failure when the bridge cannot be reached', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
   render(<HardwareStatus enabled/>)
-  expect(await screen.findByText(/Sensors:/)).toHaveTextContent('Disconnected')
-  expect(screen.getByRole('complementary')).toHaveTextContent('Calibration required')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Kiosk temporarily unavailable. Please contact the administrator.')
 })
-it('does not request hardware data in the existing mock mode',()=>{
-  const fetch=vi.fn();vi.stubGlobal('fetch',fetch)
+it('does not request USB data when the physical adapter is disabled', () => {
+  const fetch = vi.fn(); vi.stubGlobal('fetch', fetch)
   render(<HardwareStatus enabled={false}/>)
   expect(fetch).not.toHaveBeenCalled()
 })
-it('hides cached readings explicitly reported by a disconnected bridge',async()=>{
-  vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify({hardware:{mode:'usb-serial',connection:'disconnected',calibrated:true,servoEnabled:false,rewardsEnabled:false,presence:true,raw:987654,weightGrams:20,distanceCm:25,passage:'observed'}}))))
+it('does not treat missing sensor readings as a healthy connection', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({hardware:{connection:'connected',calibrated:true,fault:null,presence:false,raw:null,distanceCm:null}}))))
   render(<HardwareStatus enabled/>)
-  expect(await screen.findByText(/Sensors:/)).toHaveTextContent('Disconnected')
-  expect(screen.queryByText('987654')).not.toBeInTheDocument()
-  expect(screen.queryByText(/Drop-path passage observed/)).not.toBeInTheDocument()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Kiosk temporarily unavailable')
 })

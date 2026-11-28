@@ -24,7 +24,8 @@ export class SessionController {
     if (snapshot.bottle.phase === 'ELIGIBLE' && this.bottle.getSnapshot().phase !== 'ELIGIBLE') this.deadline = this.now() + this.options.timeoutMs
     this.bottle.hydrate(snapshot.bottle)
     if (snapshot.session.status === 'completed') {
-      this.bottle.clear(); this.generation++; this.deadline = 0
+      // Only a committed backend completion may release a finished deposit.
+      this.bottle.clearCompletedSession(); this.generation++; this.deadline = 0
       this.update({ screen: 'idle', reason: this.state.resetPending ?? 'cancelled' })
     } else if (snapshot.session.status === 'completion_requested' && !this.state.resetPending) {
       this.update({ ...this.state, screen: 'ready', resetPending: 'cancelled', warning: false })
@@ -106,7 +107,7 @@ export class SessionController {
   identify = async (payload: unknown) => {
     this.tick()
     const bottle = this.bottle.getSnapshot()
-    const inspected = this.options.linking && this.state.screen === 'ready' && bottle.connected && (this.options.sensorOnly ? bottle.phase === 'INSPECTING' && bottle.weightGrams !== null : bottle.phase === 'ELIGIBLE' && bottle.gate === 'closed')
+    const inspected = this.options.linking && this.state.screen === 'ready' && bottle.connected && (this.options.sensorOnly ? ['WAITING', 'DETECTED', 'INSPECTING'].includes(bottle.phase) : bottle.phase === 'ELIGIBLE' && bottle.gate === 'closed')
     if (this.request || (!inspected && (this.state.screen !== 'qr' || this.state.busy))) return
     if (this.options.linking && !inspected) return
     if (inspected && !(typeof payload === 'string' && /^LINK-[a-f0-9-]{36}$/.test(payload))) return

@@ -50,7 +50,7 @@ it('blocks QR identification during USB sensor inspection until bottle eligibili
   await controller.identify('DEMO-001')
   expect(identify).not.toHaveBeenCalled()
   await controller.identify('LINK-'+crypto.randomUUID())
-  expect(identify).not.toHaveBeenCalled()
+  expect(identify).toHaveBeenCalledOnce()
   expect(controller.bottle.getSnapshot().phase).toBe('WAITING')
   expect(controller.bottle.getSnapshot().gate).toBe('unknown')
 })

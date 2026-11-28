@@ -125,6 +125,14 @@ h1 { margin: 0; font-size: var(--font-display); line-height: 1.09; letter-spacin
 .hardware-actions .touch-button:disabled { opacity: .4; cursor: not-allowed; }
 .recovery-hint { font-size: 10px; color: var(--color-muted); line-height: 1.4; margin: 10px 0 0; }
 .safe-reset-notice { padding: 12px 18px; border-radius: 12px; background: var(--color-soft-yellow); color: #705500; font-size: 14px; margin: 6px 0; }
+/* Bound the application to the touchscreen. Overflow stays in the operable
+   content region, rather than pushing the footer and controls off the page. */
+.kiosk-shell { height: 100dvh; min-height: 0; }
+.kiosk-header, .kiosk-footer { flex-shrink: 0; }
+.kiosk-main { min-height: 0; overflow: auto; scrollbar-gutter: stable; }
+.bottle-workflow, .resident-flow { flex-shrink: 0; }
+.bottle-workspace { min-height: 0; }
+.bottle-machine-animation { max-height: min(38vh, 360px); }
 .inspection-scan { animation: inspection-scan 2.4s ease-in-out infinite alternate; }
 @keyframes inspection-scan { to { transform: translateY(58px); } }
 @media (max-height: 820px) and (min-width: 1000px) { .bottle-workspace { gap: 16px; grid-template-columns: minmax(0, 1fr) 430px; } .hardware-panel { padding: 12px; } .hardware-panel h2 { margin-bottom: 7px; } .weight-control { margin-bottom: 7px; } .hardware-actions { gap: 5px; } .recovery-hint { margin-top: 6px; } .bottle-workflow .screen-topline { min-height: 56px; } .bottle-workflow { padding-top: 5px; padding-bottom: 5px; } }

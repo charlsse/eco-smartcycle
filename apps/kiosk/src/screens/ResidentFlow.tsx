@@ -18,7 +18,7 @@ export function ResidentFlow({ state, scanner, copy, onCancel, onContinue, onRet
     <div className="resident-content">
       <div className="flow-icon">{state.screen === 'qr' ? <QrCode size={44}/> : state.screen === 'welcome' ? <UserRound size={44}/> : <Recycle size={44}/>}</div>
       <h1 tabIndex={-1}>{state.screen === 'qr' && residentLinking ? state.busy ? copy.initializing : copy.initializationUnavailable : state.screen === 'qr' ? copy.qrTitle : state.screen === 'welcome' ? `${copy.welcome} ${state.session.resident.firstName}!` : copy.ready}</h1>
-      <p className="flow-description">{state.screen === 'qr' && residentLinking ? state.busy ? copy.initializationWait : state.initializationError === 'connection' ? copy.initializationConnection : state.initializationError === 'authorization' ? copy.initializationAuthorization : state.initializationError === 'configuration' ? copy.initializationConfiguration : copy.initializationHelp : state.screen === 'qr' ? copy.qrDescription : state.screen === 'welcome' ? copy.fictional : copy.readyNote}</p>
+      <p className="flow-description">{state.screen === 'qr' && residentLinking ? state.busy ? copy.initializationWait : copy.initializationHelp : state.screen === 'qr' ? copy.qrDescription : state.screen === 'welcome' ? copy.fictional : copy.readyNote}</p>
       {state.screen === 'qr' && <>
         {residentLinking ? !state.busy && <TouchButton onClick={onRetryInitialization}>{copy.retryInitialization}<ArrowRight size={22}/></TouchButton> : canSimulate(scanner) ? <form className="scanner-panel" onSubmit={event => { event.preventDefault(); if (state.busy) return; const value = payload; setPayload(''); scanner.simulate(value) }}>
           <strong className="scanner-label">{copy.dev}</strong>
