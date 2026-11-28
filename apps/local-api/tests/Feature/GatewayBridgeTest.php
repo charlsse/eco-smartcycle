@@ -146,7 +146,7 @@ class GatewayBridgeTest extends TestCase
     public function test_direct_browser_events_recovery_and_reconnect_are_blocked(): void
     {
         foreach (['/events', '/submissions/'.$this->operation.'/reconnect', '/submissions/'.$this->operation.'/recovery'] as $path) {
-            $this->withHeader('Idempotency-Key',(string) Str::uuid())->postJson('/api/v1'.$path)->assertStatus(403);
+            $this->withHeader('Idempotency-Key', (string) Str::uuid())->postJson('/api/v1'.$path)->assertStatus(403);
         }
     }
 }
