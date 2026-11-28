@@ -223,7 +223,7 @@ class ResidentAuthority
         $q->execute([$resident]);
         $counts = $this->row("SELECT SUM(status IN ('confirmed','recorded')) AS confirmed,SUM(status='pending') AS pending FROM transactions WHERE resident_id=?", [$resident]);
 
-        return ['source' => 'mock-central', 'resident' => $this->resident($resident), 'balance' => $this->balance($resident), 'confirmedContributions' => (int) $counts['confirmed'], 'pendingCount' => (int) $counts['pending'], 'transactions' => $q->fetchAll(), 'rewards' => [], 'redemptions' => [], 'redemptionEnabled' => false];
+        return ['source' => 'mock-central', 'resident' => $this->resident($resident), 'balance' => $this->balance($resident), 'confirmedContributions' => (int) $counts['confirmed'], 'pendingCount' => (int) $counts['pending'], 'transactions' => $q->fetchAll(), 'rewards' => app(RewardCatalog::class)->items(), 'redemptions' => [], 'redemptionEnabled' => false];
     }
 
     public function transaction(string $resident, string $id): array
@@ -253,6 +253,7 @@ class ResidentAuthority
                     return json_decode($old['receipt'], true);
                 }
             } else {
+                abort_if($body['source'] === 'usb-serial', 409, 'Independent deposit evidence and an approved review policy are required. USB observations cannot earn points.');
                 $link = $this->row("SELECT * FROM links WHERE session_id=? AND device_id=? AND status='active'", [$body['sessionId'], $device]);
                 abort_unless($link && $body['residentRef'] === 'resident:'.$link['resident_id'] && $body['occurredAt'] >= $link['activated_at'] * 1000 && $body['occurredAt'] <= $link['admission_until'] * 1000, 403, 'No authorized linked session for this event.');
                 abort_if($this->row('SELECT id FROM transactions WHERE operation_id=? OR event_id=?', [$body['operationId'], $body['eventId']]), 409, 'Deposit has already been submitted.');
@@ -260,14 +261,9 @@ class ResidentAuthority
                 $this->audit($device, 'mock_deposit_pending', $key);
             }
             if ($body['source'] === 'usb-serial') {
-                $configured = config('resident.approved_points_per_bottle');
-                $rate = filter_var($configured, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 1000000]]);
-                $points = $configured === null || $configured === '' || $rate === false ? null : $rate;
-                $receipt = ['schemaVersion' => 'central-proposal-1', 'source' => 'central', 'deviceId' => $device, 'transactionId' => $key, 'residentRef' => $body['residentRef'], 'receiptId' => 'usb-'.hash('sha256', $device.':'.$key), 'accepted' => true, 'confirmedPoints' => $points];
-                $this->write('UPDATE transactions SET status=?,points=?,receipt=? WHERE id=?', [$points === null ? 'recorded' : 'confirmed', $points, json_encode($receipt), $key]);
-                $this->audit($device, 'physical_deposit_recorded', $key);
-
-                return $receipt;
+                // Existing immutable receipts above can be replayed for reconciliation.
+                // Never finalize an old pending observation as newly confirmed points.
+                abort(409, 'This USB record requires an explicitly approved evidence review.');
             }
             $mode = config('resident.confirmation');
             $rate = filter_var(config('resident.points_per_bottle'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 1000000]]);

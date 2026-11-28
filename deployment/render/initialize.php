@@ -1,5 +1,7 @@
 <?php
 
+use SmartCycle\Deployment\ResidentSchema;
+
 // First boot only: never replace or reseed an existing resident database.
 $path = getenv('RESIDENT_DATABASE');
 if (! $path || ! str_starts_with($path, '/var/data/')) {
@@ -40,6 +42,8 @@ if ($fresh) {
     echo "Initialized empty resident database. Existing laptop accounts were not uploaded.\n";
 }
 // A non-secret structural check also catches accidental empty/corrupt imports.
+require_once __DIR__.'/apps/central-api/ResidentSchema.php';
+ResidentSchema::upgrade($db, __DIR__.'/apps/central-api');
 $db->query('SELECT id FROM residents LIMIT 1');
 $device = getenv('KIOSK_DEVICE_ID');
 $token = getenv('KIOSK_DEVICE_TOKEN');

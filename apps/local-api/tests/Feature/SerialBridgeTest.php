@@ -95,7 +95,7 @@ class SerialBridgeTest extends TestCase
         DB::table('devices')->insert(['id' => $this->device, 'name' => 'serial-test', 'token_hash' => hash('sha256', 'serial-test-token'), 'enabled' => true]);
         $this->withHeader('Authorization', 'Bearer serial-test-token');
         $this->gateway = new SerialTestGateway;
-        $this->gateway->status = ['mode' => 'usb-serial-1', 'protocolVersion' => 'esp32-usb-events-1', 'journalId' => (string) Str::uuid(), 'cursor' => 0, 'operationId' => null, 'phase' => 'WAITING', 'connection' => 'connected', 'gateState' => 'unknown', 'diagnostics' => ['calibrated' => true, 'servoEnabled' => false, 'rewardsEnabled' => false, 'secret' => 'never-return']];
+        $this->gateway->status = ['mode' => 'usb-serial-1', 'protocolVersion' => 'esp32-usb-events-1', 'journalId' => (string) Str::uuid(), 'cursor' => 0, 'operationId' => null, 'phase' => 'WAITING', 'connection' => 'connected', 'gateState' => 'unknown', 'diagnostics' => ['calibrated' => true, 'servoEnabled' => false, 'rewardsEnabled' => false, 'sensors' => ['presence' => false, 'raw' => 1000, 'distanceCm' => 25], 'secret' => 'never-return']];
         $this->central = new SerialTestCentral;
         $this->app->instance(GatewayClient::class, $this->gateway);
         $this->app->instance(CentralClient::class, $this->central);
@@ -125,22 +125,30 @@ class SerialBridgeTest extends TestCase
         return ['weightGrams' => 20, 'rawMean' => -1000, 'rawSpread' => 10, 'sampleCount' => 9, 'stableMs' => 960, 'calibrationId' => 'bench-1'];
     }
 
-    public function test_manual_passage_confirms_once_without_servo_and_finishes_after_clearance(): void
+    public function test_manual_passage_is_observation_only_and_finishes_after_clearance(): void
     {
         config(['gateway.manual_passage' => true]);
         $this->linked();
         $this->event('bottle_detected');
         $this->event('measurement_received', $this->weight());
         $this->event('passage_observed', ['weightEventRequired' => true]);
-        $this->assertDatabaseHas('bottle_submissions', ['id' => $this->operation, 'state' => 'DEPOSIT_CONFIRMED', 'physical_confirmed' => true, 'gate_state' => 'unknown']);
-        $this->assertDatabaseHas('operation_events', ['type' => 'deposit_confirmed']);
-        $this->assertDatabaseCount('local_transactions', 1);
-        $this->assertDatabaseHas('local_transactions', ['status' => 'pending_confirmation', 'confirmed_points' => null]);
-        $this->assertSame(1, app(CentralSyncWorker::class)->run($this->device));
-        $this->assertDatabaseHas('local_transactions', ['status' => 'recorded', 'confirmed_points' => null, 'confirmation_source' => 'central']);
+        $this->assertDatabaseHas('bottle_submissions', ['id' => $this->operation, 'state' => 'INSPECTING', 'physical_confirmed' => false, 'gate_state' => 'unknown']);
+        $this->assertDatabaseHas('operation_events', ['type' => 'passage_observed']);
+        $saved = DB::table('operation_events')->where('submission_id', $this->operation)->where('type', 'passage_observed')->first();
+        $event = json_decode($saved->payload, true);
+        app(KioskOperations::class)->event($event, $this->device);
+        $this->assertSame(1, DB::table('operation_events')->where('type', 'passage_observed')->count());
+        try {
+            app(KioskOperations::class)->event([...$event, 'type' => 'deposit_confirmed', 'eventId' => (string) Str::uuid(), 'sequence' => $event['sequence'] + 1], $this->device);
+            $this->fail('USB observations must never forge physical confirmation.');
+        } catch (HttpExceptionInterface $e) {
+            $this->assertSame(403, $e->getStatusCode());
+        }
+        $this->assertDatabaseCount('local_transactions', 0);
+        $this->assertSame(0, app(CentralSyncWorker::class)->run($this->device));
         $this->assertSame(0, app(CentralSyncWorker::class)->run($this->device));
         app(GatewayBridge::class)->poll($this->device);
-        $this->assertDatabaseCount('local_transactions', 1);
+        $this->assertDatabaseCount('local_transactions', 0);
         app(KioskOperations::class)->complete($this->session, $this->device);
         $this->assertDatabaseHas('kiosk_sessions', ['id' => $this->session, 'status' => 'completed', 'active_device_id' => null]);
         $this->assertTrue(collect($this->gateway->commands)->contains(fn ($c) => $c['action'] === 'finish_manual_passage'));
@@ -150,6 +158,31 @@ class SerialBridgeTest extends TestCase
     {
         DB::table('kiosk_sessions')->where('id', $this->session)->update(['resident_ref' => $this->central->link['residentRef']]);
         app(GatewayBridge::class)->poll($this->device);
+    }
+
+    public function test_two_observations_preserve_resident_without_creating_transactions(): void
+    {
+        config(['gateway.manual_passage' => true]);
+        $this->linked();
+        $resident = $this->central->link['residentRef'];
+        $this->event('bottle_detected');
+        $this->event('measurement_received', $this->weight());
+        $this->event('passage_observed', ['weightEventRequired' => true]);
+        $key = (string) Str::uuid();
+        $path = '/api/v1/sessions/'.$this->session.'/next';
+        $next = $this->withHeader('Idempotency-Key', $key)->postJson($path, [])->assertOk()->assertJsonPath('bottle.phase', 'WAITING')->assertJsonPath('bottle.count', 0)->json('bottle.operationId');
+        $this->withHeader('Idempotency-Key', $key)->postJson($path, [])->assertOk()->assertJsonPath('bottle.operationId', $next);
+        $this->assertDatabaseHas('kiosk_sessions', ['id' => $this->session, 'resident_ref' => $resident]);
+        $this->operation = $next;
+        app(GatewayBridge::class)->poll($this->device);
+        $this->event('bottle_detected');
+        $this->event('measurement_received', $this->weight());
+        $this->event('passage_observed', ['weightEventRequired' => true]);
+        $this->assertDatabaseCount('local_transactions', 0);
+        $this->getJson('/api/v1/sessions/'.$this->session)->assertOk()->assertJsonPath('bottle.count', 0);
+        $this->assertSame(0, app(CentralSyncWorker::class)->run($this->device));
+        $this->assertSame(0, app(CentralSyncWorker::class)->run($this->device));
+        $this->withHeader('Idempotency-Key', (string) Str::uuid())->postJson('/api/v1/sessions/'.$this->session.'/complete', [])->assertOk()->assertJsonPath('session.status', 'completed');
     }
 
     public function test_real_sensor_observations_use_existing_journal_and_never_award_diagnostic_points(): void
@@ -238,14 +271,16 @@ class SerialBridgeTest extends TestCase
         }
     }
 
-    public function test_qr_cannot_link_before_calibrated_inspection_in_usb_mode(): void
+    public function test_qr_can_pair_before_insertion_without_confirming_a_deposit(): void
     {
         $this->central->link['id'] = (string) Str::uuid();
         $this->central->link['firstName'] = 'Test';
         $this->central->link['confirmedPoints'] = 0;
-        $this->withHeader('Idempotency-Key', (string) Str::uuid())->postJson('/api/v1/links', [])->assertConflict();
+        $this->withHeader('Idempotency-Key', (string) Str::uuid())->postJson('/api/v1/links', [])->assertOk();
         $id = $this->central->link['id'];
-        $this->withHeader('Idempotency-Key', (string) Str::uuid())->postJson('/api/v1/links/'.$id.'/activate', [])->assertConflict();
+        $this->withHeader('Idempotency-Key', (string) Str::uuid())->postJson('/api/v1/links/'.$id.'/activate', [])->assertOk();
+        $this->assertDatabaseCount('local_transactions', 0);
+        $this->assertDatabaseHas('bottle_submissions', ['id' => $this->operation, 'state' => 'WAITING', 'physical_confirmed' => false]);
         $this->central->link['sessionId'] = (string) Str::uuid();
         $this->withHeader('Idempotency-Key', (string) Str::uuid())->postJson('/api/v1/links/'.$id.'/activate', [])->assertStatus(409);
     }

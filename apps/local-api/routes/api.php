@@ -27,6 +27,7 @@ Route::prefix('v1')->middleware(DeviceAuthorization::class)->group(function () {
         Route::post('/links/{id}/cancel', [KioskLinkController::class, 'cancel'])->whereUuid('id');
         Route::post('/sessions', [KioskController::class, 'create']);
         Route::post('/sessions/{id}/complete', [KioskController::class, 'complete']);
+        Route::post('/sessions/{id}/next', [KioskController::class, 'nextBottle']);
         Route::post('/events', [KioskController::class, 'event']);
         Route::post('/submissions/{id}/recovery', [KioskController::class, 'recovery']);
         Route::post('/submissions/{id}/reconnect', [KioskController::class, 'reconnect']);

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -30,6 +31,11 @@ class GatewayBridge
     }
 
     public function poll(string $device): int
+    {
+        return Cache::lock('hardware:'.$device, 30)->block(5, fn () => $this->pollLocked($device));
+    }
+
+    private function pollLocked(string $device): int
     {
         abort_unless(config('gateway.enabled'), 403, 'Gateway disabled.');
         try {

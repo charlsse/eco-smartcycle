@@ -12,6 +12,7 @@ class AdminApiTest extends TestCase
     {
         $app = require __DIR__.'/../bootstrap.php';
         $app->make(Kernel::class)->bootstrap();
+
         return $app;
     }
 
@@ -45,6 +46,14 @@ class AdminApiTest extends TestCase
     private function signIn(): void
     {
         $this->withSession(['admin_id' => 'admin-1', 'admin_expires' => time() + 3600]);
+    }
+
+    public function test_maintenance_requires_administrator_and_local_access(): void
+    {
+        $this->getJson('/admin-api/maintenance')->assertUnauthorized();
+        $this->signIn();
+        $this->withServerVariables(['REMOTE_ADDR' => '10.1.2.3']);
+        $this->getJson('http://127.0.0.1:8002/admin-api/maintenance')->assertForbidden();
     }
 
     public function test_admin_login_and_resident_sessions_are_separate(): void

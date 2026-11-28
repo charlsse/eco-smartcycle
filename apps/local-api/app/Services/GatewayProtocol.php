@@ -23,7 +23,7 @@ class GatewayProtocol
         $extra = match ($m['eventType']) {
             'measurement_received' => ['weightGrams' => 'required|numeric|min:0|max:1000000'],
             'validation_rejected' => ['reason' => 'required|in:ineligible,inspection_failed'],
-            'device_error' => ['reason' => 'required|in:device_failure,disconnected'],
+            'device_error' => ['reason' => 'required|in:device_failure,sensor_failure,unstable_weight,communication_timeout,gate_failure,disconnected'],
             'command_ack' => ['commandId' => 'required|uuid', 'commandType' => 'required|in:request_accept,request_reset'],
             'reset_complete' => ['commandId' => 'required|uuid', 'recoveryId' => 'required|uuid', 'openingClear' => 'required|accepted', 'gateClosed' => 'required|accepted', 'mechanismIdle' => 'required|accepted', 'binAvailable' => 'required|accepted'],
             'passage_observed' => ['weightEventRequired' => 'required|accepted'],

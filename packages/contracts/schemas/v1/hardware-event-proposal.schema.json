@@ -531,7 +531,7 @@
         },
         "reason": {
           "enum": [
-            "device_failure",
+            "device_failure", "sensor_failure", "unstable_weight", "communication_timeout", "gate_failure",
             "disconnected"
           ]
         }

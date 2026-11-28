@@ -148,7 +148,7 @@ class ResidentApiTest extends TestCase
         }
     }
 
-    public function test_physical_deposit_is_recorded_once_without_inventing_points(): void
+    public function test_usb_claims_cannot_award_points_and_historical_receipts_remain_immutable(): void
     {
         $a = app(ResidentAuthority::class);
         $r = $this->register();
@@ -160,21 +160,20 @@ class ResidentApiTest extends TestCase
         $a->link($device, $link['id'], true);
         $id = (string) Str::uuid();
         $body = ['schemaVersion' => 'central-proposal-1', 'source' => 'usb-serial', 'deviceId' => $device, 'transactionId' => $id, 'sessionId' => $link['sessionId'], 'operationId' => (string) Str::uuid(), 'eventId' => (string) Str::uuid(), 'residentRef' => 'resident:'.$r['id'], 'weightGrams' => 30.0, 'occurredAt' => (int) (microtime(true) * 1000), 'eligibility' => 'accepted', 'physicalConfirmed' => true];
-        config(['resident.approved_points_per_bottle' => null]);
-        $receipt = $a->submit($device, $body, $id);
-        $this->assertTrue($receipt['accepted']);
-        $this->assertNull($receipt['confirmedPoints']);
-        $this->assertSame('central', $receipt['source']);
+        foreach ([null, 0, 3, 1000000] as $rate) {
+            config(['resident.approved_points_per_bottle' => $rate]);
+            $this->reject(fn () => $a->submit($device, $body, $id), 409);
+            $this->reject(fn () => $a->submit($device, [...$body, 'weightGrams' => 50], $id), 409);
+        }
+        $this->getJson('/resident-api/dashboard')->assertOk()->assertJsonPath('balance', 0)->assertJsonCount(0, 'transactions');
+        // Historical immutable receipts remain replayable; no retrospective balance rewrite.
+        $old = $body;
+        ksort($old);
+        $receipt = ['schemaVersion' => 'central-proposal-1', 'source' => 'central', 'deviceId' => $device, 'transactionId' => $id, 'residentRef' => $body['residentRef'], 'receiptId' => 'usb-'.hash('sha256', $device.':'.$id), 'accepted' => true, 'confirmedPoints' => 2];
+        $db = new PDO('sqlite:'.$this->file);
+        $db->prepare('INSERT INTO transactions VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')->execute([$id, $device, $body['sessionId'], $r['id'], $body['operationId'], $body['eventId'], hash('sha256', json_encode($old, JSON_PRESERVE_ZERO_FRACTION)), 30.0, $body['occurredAt'], 'confirmed', 2, json_encode($receipt)]);
         $this->assertSame($receipt, $a->submit($device, $body, $id));
-        $this->reject(fn () => $a->submit($device, [...$body, 'weightGrams' => 50], $id), 409);
-        $this->getJson('/resident-api/dashboard')->assertOk()->assertJsonPath('balance', 0)->assertJsonCount(1, 'transactions');
-        // An explicitly approved rate applies only to a new genuine deposit.
-        config(['resident.approved_points_per_bottle' => 3]);
-        $this->assertSame($receipt, $a->submit($device, $body, $id));
-        $next = (string) Str::uuid();
-        $receipt = $a->submit($device, [...$body, 'transactionId' => $next, 'operationId' => (string) Str::uuid(), 'eventId' => (string) Str::uuid()], $next);
-        $this->assertSame(3, $receipt['confirmedPoints']);
-        $this->getJson('/resident-api/dashboard')->assertJsonPath('balance', 3)->assertJsonCount(2, 'transactions');
+        $this->getJson('/resident-api/dashboard')->assertJsonPath('balance', 2)->assertJsonCount(1, 'transactions');
     }
 
     public function test_pending_confirmation_idempotency_and_resident_record_isolation(): void

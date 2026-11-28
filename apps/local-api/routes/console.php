@@ -2,7 +2,7 @@
 
 use App\Services\CentralSyncWorker;
 use App\Services\GatewayBridge;
-use App\Services\GatewayClient;
+use App\Services\KioskOperations;
 use App\Services\MockCentralAuthority;
 use App\Services\MockOutboxProcessor;
 use App\Services\SerialEvidence;
@@ -138,15 +138,6 @@ Artisan::command('smartcycle:serial-end {device} {--opening-reviewed} {--actuato
     abort_unless(SerialEvidence::enabled() && app()->environment(['local', 'testing']) && $this->option('opening-reviewed') && $this->option('actuator-disconnected'), 403, 'Operator review and disconnected actuator are required.');
     $device = DB::table('devices')->where('id', $this->argument('device'))->orWhere('name', $this->argument('device'))->first();
     abort_unless($device && $device->enabled, 404);
-    $session = DB::table('kiosk_sessions')->where('active_device_id', $device->id)->first();
-    abort_unless($session, 409, 'No diagnostic session.');
-    $op = DB::table('bottle_submissions')->where('id', $session->active_operation_id)->first();
-    abort_if($op->physical_confirmed || DB::table('local_transactions')->where('submission_id', $op->id)->exists(), 409, 'A transaction requires normal reconciliation.');
-    app(GatewayClient::class)->request('/v1/commands', ['commandId' => (string) Str::uuid(), 'operationId' => $op->id, 'action' => 'reviewed_end', 'payload' => ['operatorReviewed' => true, 'actuatorDisconnected' => true]]);
-    // Archive a reviewed SENSOR-ONLY session. Never forge reset_complete or a closed-gate assertion.
-    DB::transaction(function () use ($session, $op) {
-        DB::table('bottle_submissions')->where('id', $op->id)->update(['state' => 'ERROR', 'failure' => 'session_end', 'gate_state' => 'unknown', 'deadline_ms' => null, 'updated_at' => now()]);
-        DB::table('kiosk_sessions')->where('id', $session->id)->update(['status' => 'completed', 'active_device_id' => null, 'completed_at' => now(), 'updated_at' => now()]);
-    });
+    app(KioskOperations::class)->reviewedEnd($device->id, (bool) $this->option('opening-reviewed'), (bool) $this->option('actuator-disconnected'));
     $this->info('Reviewed sensor-only session archived. Events preserved; no gate movement, transaction or points.');
 });

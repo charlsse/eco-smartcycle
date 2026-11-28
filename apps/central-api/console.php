@@ -6,27 +6,70 @@ use App\Services\TextBeeDiagnostics;
 use App\Services\TextBeeSms;
 use App\Services\TwilioSms;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use SmartCycle\Admin\AdminController;
+use SmartCycle\Deployment\ResidentSchema;
+
+Artisan::command('resident:preflight', function () {
+    require_once __DIR__.'/ResidentSchema.php';
+    $path = config('resident.database');
+    if (! is_string($path) || ! is_file($path)) {
+        $this->error('An existing resident database is required. Back it up before upgrading.');
+
+        return 1;
+    }
+    $db = new PDO('sqlite:'.$path, options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    ResidentSchema::upgrade($db, __DIR__);
+    $this->info('Additive schema upgrade and integrity preflight passed. Existing records preserved.');
+});
+
+Artisan::command('resident:review-usb-history', function () {
+    $path = config('resident.database');
+    abort_unless(is_string($path) && is_file($path), 503);
+    $db = new PDO('sqlite:'.$path, options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $db->exec('PRAGMA query_only=ON');
+    $summary = $db->query("SELECT status,COUNT(*) records,COALESCE(SUM(points),0) points FROM transactions WHERE receipt LIKE '%usb-%' GROUP BY status")->fetchAll(PDO::FETCH_ASSOC);
+    $this->line(json_encode(['requiresReview' => $summary, 'balancesChanged' => false]));
+});
 
 Artisan::command('admin:create {email?} {--generate : Generate a strong password}', function () {
     require_once __DIR__.'/AdminController.php';
     $email = strtolower(trim($this->argument('email') ?? $this->ask('Administrator email')));
-    if (! filter_var($email, FILTER_VALIDATE_EMAIL)) { $this->error('A valid email is required.'); return 1; }
+    if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $this->error('A valid email is required.');
+
+        return 1;
+    }
     $password = $this->option('generate') ? bin2hex(random_bytes(12)) : $this->secret('Password (at least 12 characters)');
-    if (! is_string($password) || strlen($password) < 12) { $this->error('Use at least 12 characters.'); return 1; }
-    $db = \SmartCycle\Admin\AdminController::database();
+    if (! is_string($password) || strlen($password) < 12) {
+        $this->error('Use at least 12 characters.');
+
+        return 1;
+    }
+    $db = AdminController::database();
     $db->exec(file_get_contents(__DIR__.'/admin-schema.sql'));
     $q = $db->prepare('SELECT id FROM administrators WHERE email=?');
     $q->execute([$email]);
-    if ($q->fetch()) { $this->error('Administrator already exists.'); return 1; }
-    $id = (string) \Illuminate\Support\Str::uuid();
+    if ($q->fetch()) {
+        $this->error('Administrator already exists.');
+
+        return 1;
+    }
+    $id = (string) Str::uuid();
     $db->beginTransaction();
     try {
-        $db->prepare('INSERT INTO administrators(id,email,password,created_at) VALUES(?,?,?,?)')->execute([$id, $email, \Illuminate\Support\Facades\Hash::make($password), gmdate('c')]);
+        $db->prepare('INSERT INTO administrators(id,email,password,created_at) VALUES(?,?,?,?)')->execute([$id, $email, Hash::make($password), gmdate('c')]);
         $db->prepare('INSERT INTO audit(actor,action,subject,created_at) VALUES(?,?,?,?)')->execute(['console', 'admin_created', $id, gmdate('c')]);
         $db->commit();
-    } catch (\Throwable $e) { $db->rollBack(); throw $e; }
+    } catch (Throwable $e) {
+        $db->rollBack();
+        throw $e;
+    }
     $this->info('Administrator created. Open http://127.0.0.1:8002/admin');
-    if ($this->option('generate')) { $this->line('Generated password: '.$password); }
+    if ($this->option('generate')) {
+        $this->line('Generated password: '.$password);
+    }
 });
 
 Artisan::command('resident:upgrade-links', function () {

@@ -49,6 +49,11 @@ class KioskController extends Controller
             $device = $this->device($r);
             $existing = DB::table('kiosk_sessions')->where('active_device_id', $device)->first();
             if (! $existing) {
+                if (SerialEvidence::enabled()) {
+                    $hardware = app(SerialEvidence::class)->diagnostics();
+                    abort_unless($hardware['connection'] === 'connected' && $hardware['calibrated'] && ! $hardware['fault']
+                        && is_bool($hardware['presence']) && is_numeric($hardware['raw']) && is_numeric($hardware['distanceCm']), 503, 'Kiosk temporarily unavailable. Please contact the administrator.');
+                }
                 abort_unless(config('central.enabled') && in_array(config('central.driver'), ['resident-mock', 'resident-https-mock', 'resident-loopback'], true), 503, 'Resident linking authority is not configured.');
                 try {
                     // An unidentified USB inspection is local diagnostics only.
@@ -108,6 +113,13 @@ class KioskController extends Controller
         return response()->json($this->operations->complete($id, $this->device($r)));
     }
 
+    public function nextBottle(Request $r, string $id)
+    {
+        abort_unless($r->all() === [], 422);
+
+        return response()->json($this->operations->nextBottle($id, $this->device($r)));
+    }
+
     public function recovery(Request $r, string $id)
     {
         abort_if(config('gateway.enabled'), 403, 'Use the trusted gateway recovery command.');
@@ -134,7 +146,7 @@ class KioskController extends Controller
         $extra = match ($r->input('type')) {
             'measurement_received' => ['weightGrams' => 'required|numeric|min:0|max:1000000'],
             'validation_rejected' => ['reason' => 'required|in:ineligible,inspection_failed'],
-            'device_error' => ['reason' => 'required|in:device_failure,disconnected'],
+            'device_error' => ['reason' => 'required|in:device_failure,sensor_failure,unstable_weight,communication_timeout,gate_failure,disconnected'],
             'reset_complete' => ['recoveryId' => 'required|uuid', 'openingClear' => 'required|accepted', 'gateClosed' => 'required|accepted', 'mechanismIdle' => 'required|accepted', 'binAvailable' => 'required|accepted'],
             default => [],
         };

@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'reward_catalog_approved' => (bool) env('REWARD_CATALOG_APPROVED', false),
+    'reward_catalog_file' => env('REWARD_CATALOG_FILE', ''),
     'capstone_hosting' => (bool) env('SMARTCYCLE_CAPSTONE_HOSTING', false),
     'hosted_admin_enabled' => (bool) env('RESIDENT_HOSTED_ADMIN_ENABLED', false),
     'approved_points_per_bottle' => env('RESIDENT_POINTS_PER_BOTTLE'),

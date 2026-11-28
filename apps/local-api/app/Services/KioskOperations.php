@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -70,9 +71,42 @@ class KioskOperations
         return ['session' => $session, 'bottle' => [
             'phase' => $op->state, 'sessionId' => $sessionId, 'operationId' => $op->id, 'connected' => (bool) $op->connected,
             'gate' => $op->gate_state, 'count' => DB::table('bottle_submissions')->where('session_id', $sessionId)->where('physical_confirmed', true)->count(),
+            'passageObserved' => DB::table('operation_events')->where('submission_id', $op->id)->where('type', 'passage_observed')->exists(),
+            'inspectionCanContinue' => SerialEvidence::enabled() && config('gateway.manual_passage') && $op->state === 'INSPECTING' && (bool) $op->connected,
             'weightGrams' => $measurement?->weight_grams, 'removalConfirmed' => (bool) $op->removal_confirmed, 'recoveryId' => $op->recovery_id,
             'failure' => $op->failure, 'deadline' => $op->deadline_ms, 'lastEvent' => null,
         ], 'sequence' => $op->last_sequence, 'transactions' => $transactions, 'central' => app(CentralSyncWorker::class)->status($device)];
+    }
+
+    public function nextBottle(string $id, string $device): array
+    {
+        return DB::transaction(function () use ($id, $device) {
+            abort_unless(SerialEvidence::enabled() && config('gateway.manual_passage'), 403);
+            $session = $this->session($id, $device);
+            abort_unless($session->status === 'active', 409);
+            $op = $this->operation($session->active_operation_id, $device);
+            abort_unless($op->state === 'INSPECTING' && ! $op->physical_confirmed && DB::table('operation_events')->where('submission_id', $op->id)->where('type', 'passage_observed')->exists(), 409, 'A recorded observation is required.');
+            app(SerialEvidence::class)->authorized($session);
+            app(GatewayClient::class)->request('/v1/commands', ['commandId' => (string) Str::uuid(), 'operationId' => $op->id, 'action' => 'finish_manual_passage', 'payload' => (object) []]);
+            $this->createOperation($id);
+
+            return $this->snapshot($id, $device);
+        });
+    }
+
+    public function reviewedEnd(string $device, bool $openingReviewed, bool $actuatorDisconnected): void
+    {
+        abort_unless(SerialEvidence::enabled() && app()->environment(['local', 'testing']) && $openingReviewed && $actuatorDisconnected, 403, 'Operator review is required.');
+        Cache::lock('hardware:'.$device, 30)->block(5, function () use ($device) {
+            $session = DB::table('kiosk_sessions')->where('active_device_id', $device)->first() ?? abort(409, 'No active session.');
+            $op = DB::table('bottle_submissions')->where('id', $session->active_operation_id)->first();
+            abort_if($op->physical_confirmed || DB::table('local_transactions')->where('submission_id', $op->id)->exists(), 409, 'A transaction requires normal reconciliation.');
+            app(GatewayClient::class)->request('/v1/commands', ['commandId' => (string) Str::uuid(), 'operationId' => $op->id, 'action' => 'reviewed_end', 'payload' => ['operatorReviewed' => true, 'actuatorDisconnected' => true]]);
+            DB::transaction(function () use ($session, $op) {
+                $this->patch($op->id, ['state' => 'ERROR', 'failure' => 'session_end', 'gate_state' => 'unknown', 'deadline_ms' => null]);
+                $this->finish($session->id);
+            });
+        });
     }
 
     public function complete(string $id, string $device): array
@@ -82,7 +116,13 @@ class KioskOperations
             return $this->snapshot($id, $device);
         }
         $op = $this->operation($session->active_operation_id, $device);
-        if (SerialEvidence::enabled() && config('gateway.manual_passage') && $op->state === 'DEPOSIT_CONFIRMED') {
+        if (SerialEvidence::enabled() && $op->state === 'WAITING') {
+            app(GatewayClient::class)->request('/v1/commands', ['commandId' => (string) Str::uuid(), 'operationId' => $op->id, 'action' => 'release_operation', 'payload' => (object) []]);
+            $this->finish($id);
+
+            return $this->snapshot($id, $device);
+        }
+        if (SerialEvidence::enabled() && config('gateway.manual_passage') && $op->state === 'INSPECTING' && DB::table('operation_events')->where('submission_id', $op->id)->where('type', 'passage_observed')->exists()) {
             app(GatewayClient::class)->request('/v1/commands', ['commandId' => (string) Str::uuid(), 'operationId' => $op->id, 'action' => 'finish_manual_passage', 'payload' => (object) []]);
             $this->finish($id);
 
@@ -139,10 +179,8 @@ class KioskOperations
             }
             if ($type === 'passage_observed') {
                 app(SerialEvidence::class)->passage($session, $op);
-                if (config('gateway.manual_passage')) {
-                    abort_unless($op->state === 'INSPECTING' && ! $op->physical_confirmed && $session->status === 'active', 409, 'Fresh measured inspection is required.');
-                    $type = 'deposit_confirmed';
-                }
+                // Passage is an observation only. Material, collection and gate feedback
+                // have not been commissioned; manual mode must not promote this evidence.
             }
         }
         $state = $op->state;
@@ -171,8 +209,7 @@ class KioskOperations
                 $patch = ['gate_state' => 'open'];
                 break;
             case 'deposit_confirmed':
-                $manual = SerialEvidence::enabled() && config('gateway.manual_passage') && $event['type'] === 'passage_observed';
-                abort_unless(($manual && $state === 'INSPECTING') || ($state === 'GATE_OPERATING' && $op->gate_state === 'open' && $op->eligibility === 'accepted'), 409, 'Eligible physical deposit is required.');
+                abort_unless($state === 'GATE_OPERATING' && $op->gate_state === 'open' && $op->eligibility === 'accepted', 409, 'Eligible physical deposit is required.');
                 abort_if($op->physical_confirmed, 409, 'Deposit already confirmed.');
                 $patch = ['state' => 'DEPOSIT_CONFIRMED', 'physical_confirmed' => true, 'eligibility' => 'accepted'];
                 break;
@@ -190,7 +227,7 @@ class KioskOperations
             default: abort(422, 'Unknown event.');
         }
         DB::table('operation_events')->insert(['id' => $event['eventId'], 'submission_id' => $op->id, 'sequence' => $event['sequence'], 'type' => $type, 'payload_hash' => $hash, 'payload' => json_encode($event, JSON_THROW_ON_ERROR), 'occurred_ms' => $event['occurredAt'], 'created_at' => now(), 'updated_at' => now()]);
-        $this->patch($op->id, [...$patch, 'last_sequence' => $event['sequence'], 'deadline_ms' => in_array($type, ['bin_full', 'device_error', 'reset_complete', 'deposit_confirmed']) ? null : $this->ms() + ($type === 'validation_accepted' ? 180000 : config('kiosk.event_timeout_ms'))]);
+        $this->patch($op->id, [...$patch, 'last_sequence' => $event['sequence'], 'deadline_ms' => in_array($type, ['bin_full', 'device_error', 'reset_complete', 'deposit_confirmed', 'passage_observed']) ? null : $this->ms() + ($type === 'validation_accepted' ? 180000 : config('kiosk.event_timeout_ms'))]);
         if ($type === 'measurement_received') {
             DB::table('sensor_measurements')->insert(['submission_id' => $op->id, 'event_id' => $event['eventId'], 'weight_grams' => $event['weightGrams'], 'unit' => 'g', 'measurement_data' => json_encode(['weight' => $event['weightGrams'], 'unit' => 'g', 'source' => $event['source'] === 'usb-serial' ? 'usb-serial' : 'simulated', ...($event['source'] === 'usb-serial' ? ['evidence' => $event['evidence']] : [])]), 'created_at' => now(), 'updated_at' => now()]);
         }

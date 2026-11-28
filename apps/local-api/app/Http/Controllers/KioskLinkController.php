@@ -14,13 +14,8 @@ class KioskLinkController extends Controller
     private function inspected(object $op): bool
     {
         if (SerialEvidence::enabled()) {
-            if (config('gateway.manual_passage')) {
-                return $op->connected && in_array($op->state, ['WAITING', 'DETECTED', 'INSPECTING'], true);
-            }
-            // Calibrated inspection permits account pairing only, never material
-            // acceptance, servo control or a reward transaction.
-            return $op->state === 'INSPECTING' && $op->connected
-                && DB::table('sensor_measurements')->where('submission_id', $op->id)->exists();
+            // Identity pairing does not confirm weight, passage or a deposit.
+            return $op->connected && in_array($op->state, ['WAITING', 'DETECTED', 'INSPECTING'], true);
         }
 
         return $op->state === 'ELIGIBLE' && $op->connected && $op->gate_state === 'closed';
@@ -87,7 +82,7 @@ class KioskLinkController extends Controller
         if ($old) {
             abort_unless($old->device_id === $device && $old->status !== 'completed', 409, 'Session has ended.');
             DB::table('kiosk_sessions')->where('id', $session)->update(['resident_ref' => $link['residentRef'], 'updated_at' => now()]);
-            $ops->patch($op->id, ['deadline_ms' => $ops->ms() + config('kiosk.event_timeout_ms')]);
+            $ops->patch($op->id, ['deadline_ms' => $op->state === 'WAITING' ? null : $ops->ms() + config('kiosk.event_timeout_ms')]);
         } else {
             DB::table('kiosk_sessions')->insert(['id' => $session, 'device_id' => $device, 'active_device_id' => $device, 'resident_ref' => $link['residentRef'], 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
             $ops->createOperation($session);

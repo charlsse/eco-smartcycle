@@ -1,8 +1,8 @@
 'use strict';
 const $ = id => document.getElementById(id);
 let csrf = '', tab = 'overview', page = 1, total = 0, rows = [], editing = null, generation = 0;
-const names = {overview:'Community overview',residents:'Resident management',devices:'Device access',transactions:'Recycling transactions',audit:'Audit log'};
-const descriptions = {overview:'Every contribution moves your community forward.',residents:'Review registrations and manage community access.',devices:'Manage which registered machines can access the central authority.',transactions:'Trace recycling contributions and Eco-Points.',audit:'A durable record of account activity and administrative changes.'};
+const names = {overview:'Community overview',residents:'Resident management',devices:'Device access',transactions:'Recycling transactions',maintenance:'Kiosk maintenance',audit:'Audit log'};
+const descriptions = {overview:'Every contribution moves your community forward.',residents:'Review registrations and manage community access.',devices:'Manage which registered machines can access the central authority.',transactions:'Trace recycling contributions and Eco-Points.',maintenance:'Protected live sensor readings and operator recovery guidance.',audit:'A durable record of account activity and administrative changes.'};
 const number = v => Number(v || 0).toLocaleString();
 const date = v => v ? new Date(v).toLocaleString() : '—';
 const escape = v => String(v ?? '—').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -35,6 +35,17 @@ async function load() {
   $('records').innerHTML = '<div class="empty">Loading records…</div>';
   $('pagination').hidden = true;
   try {
+    if (tab === 'maintenance') {
+      if (!['127.0.0.1','localhost','[::1]'].includes(location.hostname)) {
+        $('records').textContent = 'Live hardware maintenance is available only on the kiosk computer. Hosted administration does not connect to sensors or operate actuators.';
+        return;
+      }
+      const data = await api('maintenance');
+      if (request !== generation) return;
+      const h = data.hardware || {};
+      $('records').innerHTML = table(['CHECK','LIVE READING'], Object.entries({Connection:h.connection,Calibration:h.calibrated?'Reviewed':'Required',Fault:h.fault || 'None',IR:h.presence===true?'Blocked':h.presence===false?'Clear':'Unavailable','HX711 raw':h.raw ?? 'Unavailable','Weight (g)':h.weightGrams ?? 'Unavailable','Passage distance (cm)':h.distanceCm ?? 'Unavailable',Passage:h.passage ?? 'Unavailable'}).map(([label,value])=>`<tr><td>${escape(label)}</td><td>${escape(value)}</td></tr>`).join('')) + '<p>Keep servo power disconnected. Use Refresh for current readings. For an interrupted session, inspect the opening and scale, clear the ultrasonic path, then use the existing reviewed recovery command in the local project terminal:</p><code>cd apps/local-api<br>../../.tools/php/php.exe artisan smartcycle:serial-end kiosk-development --opening-reviewed --actuator-disconnected</code><p>Do not reset while a bottle is present. Transaction records are retained. A confirmed deposit requires normal completion and reconciliation.</p>';
+      return;
+    }
     const data = await api(`data?tab=${tab}&page=${page}&search=${encodeURIComponent($('search').value)}`);
     if (request !== generation) return;
     renderStats(data.stats); rows = data.rows || []; total = data.total || 0;

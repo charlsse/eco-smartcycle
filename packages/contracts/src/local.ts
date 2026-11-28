@@ -8,11 +8,13 @@ export interface LocalTransaction {
   confirmation_source: 'mock-central' | 'central' | null; rate_label: string
 }
 export interface LocalBottle {
+  passageObserved?: boolean
+  inspectionCanContinue?: boolean
   phase: 'WAITING' | 'DETECTED' | 'INSPECTING' | 'ELIGIBLE' | 'GATE_OPERATING' | 'DEPOSIT_CONFIRMED' | 'REJECTED' | 'WAITING_REMOVAL' | 'ERROR'
   sessionId: string; operationId: string; connected: boolean
   gate: 'closed' | 'acknowledged' | 'open' | 'unknown'; count: number; weightGrams: number | null
   removalConfirmed: boolean; recoveryId: string | null
-  failure: 'timeout' | 'bin_full' | 'device_failure' | 'disconnected' | 'session_end' | null
+  failure: 'timeout' | 'bin_full' | 'device_failure' | 'sensor_failure' | 'unstable_weight' | 'communication_timeout' | 'gate_failure' | 'disconnected' | 'session_end' | null
   deadline: number | null; lastEvent: string | null
 }
 export interface LocalSnapshot {
@@ -26,11 +28,11 @@ export function parseLocalSnapshot(value: unknown): LocalSnapshot {
   if (!value || typeof value !== 'object') throw new Error('Invalid local snapshot')
   const v = value as LocalSnapshot, b = v.bottle, s = v.session
   if (!s || !uuid(s.id) || !['active', 'completion_requested', 'completed'].includes(s.status) || (s.resident_ref !== undefined && typeof s.resident_ref !== 'string') ||
-    !b || b.sessionId !== s.id || !uuid(b.operationId) || !['WAITING','DETECTED','INSPECTING','ELIGIBLE','GATE_OPERATING','DEPOSIT_CONFIRMED','REJECTED','WAITING_REMOVAL','ERROR'].includes(b.phase) ||
+    !b || (b.inspectionCanContinue !== undefined && typeof b.inspectionCanContinue !== 'boolean') || (b.passageObserved !== undefined && typeof b.passageObserved !== 'boolean') || b.sessionId !== s.id || !uuid(b.operationId) || !['WAITING','DETECTED','INSPECTING','ELIGIBLE','GATE_OPERATING','DEPOSIT_CONFIRMED','REJECTED','WAITING_REMOVAL','ERROR'].includes(b.phase) ||
     !['closed','acknowledged','open','unknown'].includes(b.gate) || typeof b.connected !== 'boolean' || !integer(b.count) ||
     !(b.weightGrams === null || (typeof b.weightGrams === 'number' && Number.isFinite(b.weightGrams) && b.weightGrams >= 0)) ||
     typeof b.removalConfirmed !== 'boolean' || !(b.recoveryId === null || uuid(b.recoveryId)) ||
-    !(b.failure === null || ['timeout','bin_full','device_failure','disconnected','session_end'].includes(b.failure)) ||
+    !(b.failure === null || ['timeout','bin_full','device_failure','sensor_failure','unstable_weight','communication_timeout','gate_failure','disconnected','session_end'].includes(b.failure)) ||
     !(b.deadline === null || integer(b.deadline)) || b.lastEvent !== null || !integer(v.sequence) || !Array.isArray(v.transactions)) throw new Error('Invalid local snapshot')
   for (const t of v.transactions) {
     if (!t || !uuid(t.id) || !uuid(t.submission_id) || !uuid(t.event_correlation_id) ||

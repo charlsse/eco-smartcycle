@@ -2,19 +2,42 @@
 
 namespace SmartCycle\Admin;
 
+use App\Services\ResidentAuthority;
+use App\Services\SerialEvidence;
+use Dotenv\Dotenv;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use PDO;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class AdminController
 {
+    public function maintenance(Request $request)
+    {
+        $this->actor($request);
+        abort_unless(in_array($request->server('REMOTE_ADDR'), ['127.0.0.1', '::1'], true)
+            && in_array($request->getHost(), ['127.0.0.1', 'localhost', '[::1]'], true), 403);
+        $values = Dotenv::parse(file_get_contents(__DIR__.'/../local-api/.env'));
+        $previous = config('gateway');
+        try {
+            $url = $values['GATEWAY_URL'] ?? '';
+            abort_unless(preg_match('~\Ahttp://127\.0\.0\.1:[0-9]{4,5}\z~', $url), 503);
+            config(['gateway.url' => $url, 'gateway.token_file' => $values['GATEWAY_TOKEN_FILE'] ?? '']);
+
+            return response()->json(['hardware' => app(SerialEvidence::class)->diagnostics()]);
+        } finally {
+            config(['gateway' => $previous]);
+        }
+    }
+
     public static function database(): PDO
     {
-        abort_unless(\App\Services\ResidentAuthority::environmentAllowed() && config('resident.enabled'), 503);
+        abort_unless(ResidentAuthority::environmentAllowed() && config('resident.enabled'), 503);
         $path = config('resident.database');
         abort_unless($path && is_file($path) && realpath($path) !== realpath(config('database.connections.sqlite.database', '')), 503, 'Separate resident database required.');
         $db = new PDO('sqlite:'.$path, options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
         $db->exec('PRAGMA busy_timeout=5000');
+
         return $db;
     }
 
@@ -26,6 +49,7 @@ class AdminController
         $q->execute([$id]);
         $actor = $q->fetch();
         abort_unless($actor, 401, 'Administrator access is unavailable.');
+
         return $actor;
     }
 
@@ -33,10 +57,15 @@ class AdminController
     {
         $actor = null;
         if ($request->session()->has('admin_id')) {
-            try { $actor = $this->actor($request); } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
-                if ($e->getStatusCode() !== 401) { throw $e; }
+            try {
+                $actor = $this->actor($request);
+            } catch (HttpException $e) {
+                if ($e->getStatusCode() !== 401) {
+                    throw $e;
+                }
             }
         }
+
         return response()->json(['admin' => $actor, 'csrfToken' => csrf_token()]);
     }
 
@@ -54,6 +83,7 @@ class AdminController
         $request->session()->regenerate();
         $request->session()->put(['admin_id' => $actor['id'], 'admin_expires' => time() + 7200]);
         $this->audit($db, $actor['id'], 'admin_login', $actor['id']);
+
         return $this->session($request);
     }
 
@@ -62,6 +92,7 @@ class AdminController
         $request->session()->forget(['admin_id', 'admin_expires']);
         $request->session()->regenerate();
         $request->session()->regenerateToken();
+
         return response()->json(['csrfToken' => csrf_token()]);
     }
 
@@ -76,13 +107,14 @@ class AdminController
         $page = max(1, min(100000, (int) $request->query('page', 1)));
         $stats = $db->query("SELECT (SELECT COUNT(*) FROM residents) residents, (SELECT COUNT(*) FROM residents WHERE status='pending') pending, (SELECT COUNT(*) FROM devices WHERE enabled=1) devices, COUNT(*) deposits, COALESCE(SUM(weight_grams),0) grams, COALESCE(SUM(CASE WHEN status='confirmed' THEN points ELSE 0 END),0) points FROM transactions")->fetch();
         $queries = [
-            'residents' => ["SELECT r.id,r.name,r.email,r.mobile,r.mobile_verified_at,r.status,r.created_at, (SELECT COALESCE(SUM(t.points),0) FROM transactions t WHERE t.resident_id=r.id AND t.status='confirmed') points FROM residents r", "r.name LIKE ? OR r.email LIKE ? OR r.mobile LIKE ?", 3, 'r.created_at DESC,r.id'],
+            'residents' => ["SELECT r.id,r.name,r.email,r.mobile,r.mobile_verified_at,r.status,r.created_at, (SELECT COALESCE(SUM(t.points),0) FROM transactions t WHERE t.resident_id=r.id AND t.status='confirmed') points FROM residents r", 'r.name LIKE ? OR r.email LIKE ? OR r.mobile LIKE ?', 3, 'r.created_at DESC,r.id'],
             'devices' => ['SELECT id,enabled FROM devices', 'id LIKE ?', 1, 'id'],
             'transactions' => ['SELECT t.id,t.device_id,t.resident_id,r.name resident,t.weight_grams,t.occurred_at,t.status,t.points FROM transactions t LEFT JOIN residents r ON r.id=t.resident_id', 't.id LIKE ? OR r.name LIKE ? OR t.device_id LIKE ?', 3, 't.occurred_at DESC,t.id'],
             'audit' => ['SELECT id,actor,action,subject,created_at FROM audit', 'actor LIKE ? OR action LIKE ? OR subject LIKE ?', 3, 'id DESC'],
         ];
         if ($tab === 'overview') {
             $trend = $db->query("SELECT date(occurred_at/1000,'unixepoch') day,COUNT(*) deposits,ROUND(SUM(weight_grams)/1000.0,2) kg FROM transactions GROUP BY day ORDER BY day DESC LIMIT 7")->fetchAll();
+
             return response()->json(['stats' => $stats, 'trend' => array_reverse($trend), 'source' => 'E.CO SmartCycle central administration.']);
         }
         [$sql, $where, $count, $order] = $queries[$tab];
@@ -93,6 +125,7 @@ class AdminController
         $total = (int) $q->fetchColumn();
         $q = $db->prepare($filtered.' ORDER BY '.$order.' LIMIT 25 OFFSET '.(($page - 1) * 25));
         $q->execute($args);
+
         return response()->json(['stats' => $stats, 'rows' => $q->fetchAll(), 'total' => $total, 'page' => $page]);
     }
 
@@ -131,6 +164,7 @@ class AdminController
             $db->exec('ROLLBACK');
             throw $e;
         }
+
         return response()->json(['saved' => true]);
     }
 
@@ -139,6 +173,7 @@ class AdminController
         $actor = $this->actor($request);
         $db = self::database();
         $this->audit($db, $actor['id'], 'admin_transactions_exported', 'transactions');
+
         return response()->streamDownload(function () use ($db) {
             $out = fopen('php://output', 'w');
             fputcsv($out, ['Transaction ID', 'Device ID', 'Resident ID', 'Weight (g)', 'Occurred at (UTC)', 'Status', 'Points'], ',', '"', '');

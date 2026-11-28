@@ -4,7 +4,7 @@ export type HardwareEventType = typeof hardwareEventTypes[number]
 type EventData =
   | { type: 'measurement_received'; weightGrams: number }
   | { type: 'validation_rejected'; reason: 'ineligible' | 'inspection_failed' }
-  | { type: 'device_error'; reason: 'device_failure' | 'disconnected' }
+  | { type: 'device_error'; reason: 'device_failure' | 'sensor_failure' | 'unstable_weight' | 'communication_timeout' | 'gate_failure' | 'disconnected' }
   | { type: 'reset_complete'; recoveryId: string; openingClear: true; gateClosed: true; mechanismIdle: true; binAvailable: true }
   | { type: Exclude<HardwareEventType, 'measurement_received' | 'validation_rejected' | 'device_error' | 'reset_complete'> }
 export type HardwareEvent = { schemaVersion: 'proposal-1'; source: 'mock'; sessionId: string; operationId: string; eventId: string; sequence: number; occurredAt: number } & EventData
@@ -20,7 +20,7 @@ export function parseHardwareEvent(value: unknown): HardwareEvent | null {
   if (Object.keys(e).length !== keys.length || Object.keys(e).some(key => !keys.includes(key))) return null
   if (e.type === 'measurement_received' && (typeof e.weightGrams !== 'number' || !Number.isFinite(e.weightGrams) || e.weightGrams < 0)) return null
   if (e.type === 'validation_rejected' && !['ineligible', 'inspection_failed'].includes(String(e.reason))) return null
-  if (e.type === 'device_error' && !['device_failure', 'disconnected'].includes(String(e.reason))) return null
+  if (e.type === 'device_error' && !['device_failure', 'sensor_failure', 'unstable_weight', 'communication_timeout', 'gate_failure', 'disconnected'].includes(String(e.reason))) return null
   if (e.type === 'reset_complete' && (!id(e.recoveryId) || e.openingClear !== true || e.gateClosed !== true || e.mechanismIdle !== true || e.binAvailable !== true)) return null
   return e as HardwareEvent
 }
