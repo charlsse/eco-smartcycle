@@ -32,7 +32,7 @@ test('new residents register on the kiosk with automatic keyboards and no shared
     const phoneBounds = (await phone.boundingBox())!, keyboardBounds = (await keyboard.boundingBox())!
     expect(phoneBounds.y + phoneBounds.height).toBeLessThanOrEqual(keyboardBounds.y)
     await keyboard.getByRole('button', { name: 'Done', exact: true }).click()
-    await page.screenshot({ path: resolve('docs/approved-flow/screenshots', 'registration-' + width + '.png') })
+    await page.screenshot({ path: resolve('.tools/test-captures/approved-flow/screenshots', 'registration-' + width + '.png') })
     await page.getByLabel('Password', {exact:true}).fill('My private river phrase 83')
     await keyboard.getByRole('button', {name:'Done',exact:true}).click()
     await page.getByLabel('Confirm password').fill('My private river phrase 83')
@@ -47,7 +47,7 @@ test('new residents register on the kiosk with automatic keyboards and no shared
     await code.click()
     for (const digit of otp) await keyboard.getByRole('button', { name: digit, exact: true }).click()
     await expect(code).toHaveValue(otp)
-    await page.screenshot({ path: resolve('docs/approved-flow/screenshots', 'registration-otp-' + width + '.png') })
+    await page.screenshot({ path: resolve('.tools/test-captures/approved-flow/screenshots', 'registration-otp-' + width + '.png') })
     const verified = page.waitForResponse(r => r.url().endsWith('/registration/otp/verify'))
     await keyboard.getByRole('button', { name: 'Done', exact: true }).click()
     await page.getByRole('button', { name: 'Verify and create account', exact: true }).click()

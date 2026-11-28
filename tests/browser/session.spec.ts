@@ -3,6 +3,8 @@ async function identify(page: import('@playwright/test').Page) {
   await page.getByLabel('Resident QR code').fill('DEMO-001')
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Welcome, Demo!' })).toBeVisible()
+  // Wait for the committed screen's history update before reloading it.
+  await expect(page).toHaveURL(/#welcome$/)
 }
 async function fits(page: import('@playwright/test').Page) {
   expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth)).toBe(true)

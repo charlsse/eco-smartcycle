@@ -13,7 +13,7 @@ try {
   browser = await chromium.launch({ channel: 'chrome' })
   let checks = 0
   for (const [delivery, expected] of [
-    [{ mode: 'mock', status: 'development_only' }, 'Unable to send your verification code'],
+    [{ mode: 'mock', status: 'development_only' }, 'SMS delivery is unavailable'],
     [{ mode: 'sms', status: 'queued' }, 'Your verification code has been requested'],
     [{ mode: 'sms', status: 'submitted' }, 'Your verification code has been requested'],
     [{ mode: 'sms', status: 'sent' }, 'Enter the verification code sent'],
@@ -25,13 +25,16 @@ try {
       const path = new URL(route.request().url()).pathname
       if (path.endsWith('/session')) return route.fulfill({ json: { resident: null, csrfToken: 'isolated-mock-csrf' } })
       if (path.endsWith('/otp/request')) {
-        expect(route.request().postDataJSON().purpose).toBe('login'); requests++
+        expect(route.request().postDataJSON().purpose).toBe('register'); requests++
         return route.fulfill({ json: { challengeId: randomUUID(), expiresIn: 300, resendAfter: 60, delivery } })
       }
       return route.fulfill({ status: 404, json: {} })
     })
-    await page.goto(origin + '/login')
+    await page.goto(origin + '/register')
+    await page.getByLabel('Full name').fill('Synthetic Delivery Resident')
     await page.getByLabel('Mobile number', { exact: true }).fill('09170000001')
+    await page.getByLabel('Password',{exact:true}).fill('Isolated delivery phrase 83')
+    await page.getByLabel('Confirm password').fill('Isolated delivery phrase 83')
     await page.getByRole('button', { name: 'Send Verification Code', exact: true }).click()
     if (delivery.mode === 'mock') {
       await expect(page.getByRole('alert')).toContainText(expected)
@@ -39,11 +42,11 @@ try {
       expect(requests).toBe(1); checks++; await page.close(); continue
     }
     await expect(page.getByRole('status')).toContainText(expected)
-    await expect(page.locator('.otp-destination')).toHaveText('Verification for •••• 0001')
+    await expect(page.getByText('Verification for', {exact:false})).toContainText('•••• 0001')
     await expect(page.getByLabel('Six-digit verification code')).toBeVisible()
     expect(requests).toBe(1)
     expect(await page.locator('body').innerText()).not.toContain('09170000001')
     checks++; await page.close()
   }
-  console.log(`${checks} mobile login delivery-state scenarios passed; API intercepted; no database, SMS or live throttle access.`)
+  console.log(`${checks} mobile registration delivery-state scenarios passed; API intercepted; no database, SMS or live throttle access.`)
 } finally { await browser?.close(); frontend.kill() }

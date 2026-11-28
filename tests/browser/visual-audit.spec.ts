@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 
 test('Rendered screen audit and screenshots', async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  const folder = resolve('docs/ui-redesign/screenshots', info.project.name)
+  const folder = resolve('.tools/test-captures/ui-redesign/screenshots', info.project.name)
   mkdirSync(folder, { recursive: true })
   const press = (name: string) => page.getByRole('button', { name, exact: true }).click()
   async function capture(name: string) {

@@ -12,6 +12,11 @@ mkdirSync(run, { recursive: true }); writeFileSync(resolve(run, 'database.sqlite
 const php = process.env.SMARTCYCLE_PHP ?? resolve('.tools/php/php.exe')
 const env = { ...process.env, VITE_KIOSK_DIAGNOSTICS: 'true', VITE_RESIDENT_LINKING: 'false', VITE_QR_SCANNER: 'simulated', VITE_HARDWARE_ADAPTER: gatewayMode ? 'gateway-mock' : 'mock', APP_ENV: 'local', APP_KEY: `base64:${randomBytes(32).toString('base64')}`, DB_CONNECTION: 'sqlite', DB_DATABASE: resolve(run, 'database.sqlite'), KIOSK_SIMULATION_ENABLED: 'true', DEMO_POINTS_PER_BOTTLE: '2', MOCK_CENTRAL_MODE: 'pending', LOCAL_API_DEVICE_TOKEN_FILE: resolve(run, 'device-token'), LOCAL_API_PROXY_TARGET: `http://127.0.0.1:${apiPort}`, BROWSER_BASE_URL: `http://127.0.0.1:${uiPort}`, SMARTCYCLE_ISOLATED_BROWSER: '1' }
 const api = resolve('apps/local-api')
+env.GATEWAY_DRIVER = 'mock'
+env.GATEWAY_MANUAL_PASSAGE_ENABLED = 'false'
+env.RESIDENT_SMS_DRIVER = 'mock'
+env.RESIDENT_SMS_REAL_ENABLED = 'false'
+env.TEXTBEE_OPERATOR_CONFIRMED = 'false'
 env.GATEWAY_ENABLED = gatewayMode ? 'true' : 'false'
 env.CENTRAL_SYNC_ENABLED = centralMode ? 'true' : 'false'
 if (centralMode) Object.assign(env, { CENTRAL_DRIVER: 'mock', CENTRAL_DEVICE_TOKEN_FILE: resolve(run,'central-token'), MOCK_AUTHORITY_DATABASE: resolve(run,'mock-central.sqlite'), MOCK_AUTHORITY_MODE: 'confirm', MOCK_AUTHORITY_POINTS_PER_BOTTLE: '7' })

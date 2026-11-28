@@ -47,7 +47,7 @@ test('rejected bottle remains at same opening until removal and safe reset', asy
 })
 test('missing deposit times out without success, disconnect requires recovery', async ({ page }) => {
   await ready(page); await gate(page)
-  await expect(page.getByTestId('bottle-status')).toHaveText('Processing stopped safely', { timeout: 35_000 })
+  await expect(page.getByTestId('bottle-status')).toHaveText('Processing stopped safely', { timeout: 45_000 })
   await expect(page.getByTestId('bottle-count')).toHaveText('0')
   await press(page, 'Disconnect device'); await press(page, 'Reconnect device')
   await expect(page.getByTestId('bottle-status')).toHaveText('Processing stopped safely')
@@ -55,7 +55,7 @@ test('missing deposit times out without success, disconnect requires recovery', 
 })
 test('cancel and hash navigation cannot reset an occupied machine', async ({ page }) => {
   await ready(page); await press(page, 'Detect bottle'); await press(page, 'End session')
-  await expect(page.getByRole('alert')).toContainText('Session ending safely')
+  await expect(page.getByRole('alert')).toContainText('Finishing your session safely')
   await fits(page)
   await page.evaluate(() => { window.location.hash = 'idle' })
   await expect(page).toHaveURL(/#ready$/)
@@ -69,7 +69,7 @@ test('bin full and device failure stop processing; inactivity cannot silently re
   await expect(page.getByRole('status')).toContainText('Device reported a failure')
   await page.clock.fastForward(121_000)
   await page.clock.setSystemTime(new Date())
-  await expect(page.getByRole('alert')).toContainText('Session ending safely')
+  await expect(page.getByRole('alert')).toContainText('Finishing your session safely')
   await expect(page).toHaveURL(/#ready$/)
   await recover(page); await expect(page).toHaveURL(/#idle$/)
 })

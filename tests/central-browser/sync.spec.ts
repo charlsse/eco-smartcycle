@@ -6,6 +6,7 @@ function sync(mode: string) {
   return execFileSync(process.env.SMARTCYCLE_PHP ?? resolve('.tools/php/php.exe'), ['artisan','smartcycle:sync','isolated-browser-test'], { cwd:resolve('apps/local-api'), env:{...process.env,MOCK_AUTHORITY_MODE:mode},windowsHide:true,encoding:'utf8' })
 }
 test('durable offline transaction becomes mock confirmed after safe synchronization, never double credits', async ({ page }, info) => {
+  sync('confirm')
   await page.goto('/#qr')
   await page.getByLabel('Resident QR code').fill('DEMO-001')
   await page.getByRole('button',{name:'Continue',exact:true}).click()
@@ -19,7 +20,7 @@ test('durable offline transaction becomes mock confirmed after safe synchronizat
   await expect(page.getByTestId('transaction-summary')).toContainText('retry scheduled')
   await expect(page.getByTestId('transaction-summary')).toContainText('Confirmed: —')
   expect(await page.evaluate(()=>document.documentElement.scrollHeight <= innerHeight)).toBe(true)
-  const folder = resolve('docs/ui-redesign/screenshots', info.project.name)
+  const folder = resolve('.tools/test-captures/ui-redesign/screenshots', info.project.name)
   mkdirSync(folder, { recursive: true })
   await page.screenshot({ path: resolve(folder, 'central-offline.png'), animations: 'disabled' })
   await expect.poll(()=>sync('confirm'),{timeout:20_000}).toContain('reconciled: 1')

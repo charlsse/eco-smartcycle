@@ -27,7 +27,8 @@ test('automatic carousel loop, bilingual layouts and start from every slide', as
     }
     await page.getByRole('button', { name: 'English', exact: true }).click()
     // No manual controls are contained in the carousel; the only button is Start.
-    await expect(carousel.getByRole('button')).toHaveCount(1)
+    await expect(carousel.getByRole('button')).toHaveCount(2)
+    await expect(carousel.getByRole('button', {name: /Create.*account|Gumawa.*account/i})).toBeVisible()
     await page.clock.fastForward(6000)
   }
   await expect(carousel).toHaveAttribute('data-slide', '0')
@@ -49,7 +50,7 @@ test('automatic carousel loop, bilingual layouts and start from every slide', as
 // Real time verifies the actual horizontal transition, not just timer state.
 test('rendered promotional slides in both languages', async ({ page }, info) => {
   test.setTimeout(45000)
-  const folder = resolve('docs/ui-redesign/screenshots', info.project.name)
+  const folder = resolve('.tools/test-captures/ui-redesign/screenshots', info.project.name)
   mkdirSync(folder, { recursive: true })
   await page.goto('/')
   for (let index = 0; index < 5; index++) {
